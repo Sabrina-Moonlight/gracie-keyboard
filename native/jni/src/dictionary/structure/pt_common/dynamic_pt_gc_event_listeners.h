@@ -153,10 +153,6 @@ class DynamicPtGcEventListeners {
             return mUnigramCount;
         }
 
-        int getBigramCount() const {
-            return mBigramCount;
-        }
-
      private:
         DISALLOW_IMPLICIT_CONSTRUCTORS(TraversePolicyToUpdateAllPositionFields);
 

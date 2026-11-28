@@ -99,18 +99,6 @@ fun UixThemeWrapper(colorScheme: KeyboardColorScheme, content: @Composable () ->
     }
 }
 
-fun ThemeOption?.ensureAvailable(context: Context): ThemeOption? {
-    return if(this == null) {
-        null
-    } else {
-        if(!this.available(context)) {
-            null
-        } else {
-            this
-        }
-    }
-}
-
 @Composable
 fun UixThemeAuto(content: @Composable () -> Unit) {
     val context = LocalContext.current

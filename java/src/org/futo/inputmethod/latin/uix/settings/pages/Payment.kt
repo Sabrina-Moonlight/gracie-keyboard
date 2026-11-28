@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -57,11 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavOptions
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -78,11 +74,9 @@ import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.ScrollableList
 import org.futo.inputmethod.latin.uix.settings.SpacedColumn
 import org.futo.inputmethod.latin.uix.settings.useDataStore
-import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.theme.Typography
 import org.futo.inputmethod.latin.uix.theme.UixThemeWrapper
 import org.futo.inputmethod.latin.uix.theme.presets.DynamicDarkTheme
-import org.futo.inputmethod.updates.dismissedMigrateUpdateNotice
 import org.futo.inputmethod.updates.openURI
 import kotlin.math.absoluteValue
 
@@ -213,76 +207,6 @@ suspend fun pushNoticeReminderTime(context: Context, days: Float) {
 
 const val TRIAL_PERIOD_DAYS = 30
 
-@Composable
-fun UnpaidNoticeCondition(
-    force: Boolean = LocalInspectionMode.current,
-    inner: @Composable () -> Unit
-) {
-    val numDaysInstalled = useNumberOfDaysInstalled()
-    val forceShowNotice = useDataStoreValue(FORCE_SHOW_NOTICE)
-    val isAlreadyPaid = useDataStoreValue(IS_ALREADY_PAID)
-    val pushReminderTime = useDataStoreValue(NOTICE_REMINDER_TIME)
-    val currentTime = System.currentTimeMillis() / 1000L
-
-    val isDisplayingMigrationNotice = !useDataStoreValue(dismissedMigrateUpdateNotice)
-
-    val reminderTimeIsUp = (currentTime >= pushReminderTime)
-
-    val displayCondition =
-        // The trial period time is over
-        (forceShowNotice || (numDaysInstalled.intValue >= TRIAL_PERIOD_DAYS))
-                // and the current time is past the reminder time
-                && reminderTimeIsUp
-                // and we have not already paid
-                && (!isAlreadyPaid)
-                // and not overridden by migration notice
-                && !isDisplayingMigrationNotice
-
-    if (force || displayCondition) {
-        inner()
-    }
-}
-
-@Composable
-@Preview
-fun UnpaidNotice(openMenu: () -> Unit = { }) {
-    PaymentSurface(isPrimary = true, onClick = openMenu) {
-        PaymentSurfaceHeading(stringResource(R.string.payment_unpaid_version_title))
-
-        PaymentBody(false)
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clearAndSetSemantics { }
-        ) {
-            TextButton(
-                onClick = openMenu,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.outlineVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.payment_screen_more_options), color = MaterialTheme.colorScheme.primary)
-            }
-
-            Button(onClick = openMenu, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.payment_screen_pay_via_futopay, BuildConfig.PAYMENT_PRICE))
-            }
-        }
-    }
-}
-
-
-@Composable
-@Preview
-fun ConditionalUnpaidNoticeWithNav(navController: NavController = rememberNavController()) {
-    UnpaidNoticeCondition {
-        UnpaidNotice(openMenu = {
-            navController.navigate("payment")
-        })
-    }
-}
 
 @Composable
 @Preview
@@ -321,48 +245,6 @@ fun PaymentThankYouScreen(onExit: () -> Unit = { }) {
                 ) {
                     Text(stringResource(R.string.payment_screen_continue_button))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-@Preview
-fun PaymentFailedScreen(onExit: () -> Unit = { }) {
-    val hasSeenPaidNotice = useDataStore(HAS_SEEN_PAID_NOTICE.key, default = true)
-
-    val context = LocalContext.current
-
-    ScrollableList {
-        ScreenTitle(stringResource(R.string.payment_screen_payment_failed_title), showBack = false)
-
-        @Suppress("KotlinConstantConditions")
-        (ParagraphText(
-        when (BuildConfig.FLAVOR) {
-            "fDroid" -> stringResource(R.string.payment_screen_payment_failed_body_unconfident)
-            "dev" -> stringResource(R.string.payment_screen_payment_failed_body_unconfident)
-            "standalone" -> stringResource(R.string.payment_screen_payment_failed_body_unconfident)
-            else -> stringResource(R.string.payment_screen_payment_failed_body)
-        }
-    ))
-        NavigationItem(title = "Email keyboard@futo.org", style = NavigationItemStyle.Mail, navigate = {
-            context.openURI("mailto:keyboard@futo.org")
-        })
-        Box(modifier = Modifier.fillMaxWidth()) {
-            val coroutineScope = rememberCoroutineScope()
-            Button(
-                onClick = {
-                    // It would be rude to immediately annoy the user again about paying, so delay the notice forever
-                    coroutineScope.launch {
-                        pushNoticeReminderTime(context, Float.MAX_VALUE)
-                    }
-
-                    hasSeenPaidNotice.setValue(false)
-                    onExit()
-                },
-                modifier = Modifier.align(Center)
-            ) {
-                Text(stringResource(R.string.payment_screen_continue_button))
             }
         }
     }
@@ -629,49 +511,6 @@ private fun PaymentScreenDark() {
     }
 }
 
-
-@Composable
-fun PaymentScreenSwitch(
-    navController: NavHostController = rememberNavController(),
-    onExit: () -> Unit = { },
-    startDestination: String = "payment"
-) {
-    val isAlreadyPaid = useDataStore(IS_ALREADY_PAID)
-    val hasSeenNotice = useDataStore(HAS_SEEN_PAID_NOTICE)
-    val paymentDest = if (!isAlreadyPaid.value && hasSeenNotice.value) {
-        "error"
-    } else if (isAlreadyPaid.value && !hasSeenNotice.value) {
-        "paid"
-    } else {
-        "payment"
-    }
-
-    LaunchedEffect(paymentDest) {
-        if (paymentDest != "payment") {
-            navController.navigate(
-                paymentDest,
-                NavOptions.Builder().setLaunchSingleTop(true).build()
-            )
-        }
-    }
-
-    NavHost(
-        navController = navController,
-        startDestination = startDestination
-    ) {
-        composable("payment") {
-            PaymentScreen(navController, onExit)
-        }
-
-        composable("paid") {
-            PaymentThankYouScreen(onExit)
-        }
-
-        composable("error") {
-            PaymentFailedScreen(onExit)
-        }
-    }
-}
 
 @Composable
 fun AlreadyPaidDialog(navController: NavHostController) {

@@ -97,10 +97,6 @@ namespace util {
         return findMinimumPointDistance(px, py, l0x, l0y, l1x, l1y);
     }
 
-    static AK_FORCE_INLINE float pow2(float f){
-        return f * f;
-    }
-
     static AK_FORCE_INLINE float calcLineDeviationPunishment(
             const latinime::DicTraverseSession *const traverseSession,
             int codePoint0, int codePoint1,

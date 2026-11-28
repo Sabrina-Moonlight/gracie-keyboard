@@ -45,8 +45,6 @@ val AllActionsMap = mapOf(
     "font_typer" to FontTyperAction,
 )
 
-val ActionToId = AllActionsMap.entries.associate { it.value to it.key }
-
 val AllActions = AllActionsMap.values.toList().verifyNamesAreUnique()
 val AllActionKeys = AllActionsMap.keys.toList()
 
@@ -268,10 +266,6 @@ val DefaultActionSettings = mapOf(
     ActionCategory.More to listOf(), // Remaining actions get populated automatically by ensureWellFormed
     ActionCategory.Disabled to listOf(MemoryDebugAction, SystemVoiceInputAction, BugViewerAction)
 )
-
-val DefaultActionKey = DefaultActionSettings[ActionCategory.ActionKey]!!.firstOrNull()?.let {
-    ActionRegistry.actionToStringId(it)
-} ?: ""
 
 val ActionsSettings = SettingsKey(
     stringPreferencesKey("actions_settings_map"),

@@ -130,7 +130,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val CompatEmojiVersions = setOf("9.0", "10.0", "12.0", "12.1", "13.0", "13.1", "14.0", "15.0", "15.1", "16.0", "17.0")
 val Context.compatEmojiTypeface: Typeface? get() = try {
     Typeface.createFromAsset(assets, "fonts/NotoColorEmoji_api24.ttf")
 } catch(e: Exception) {

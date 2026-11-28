@@ -91,37 +91,6 @@ class ProximityInfoUtils {
         return GeometryUtils::SQUARE_FLOAT(x1 - x2) + GeometryUtils::SQUARE_FLOAT(y1 - y2);
     }
 
-    static inline float pointToLineSegSquaredDistanceFloat(const float x, const float y,
-        const float x1, const float y1, const float x2, const float y2, const bool extend) {
-        const float ray1x = x - x1;
-        const float ray1y = y - y1;
-        const float ray2x = x2 - x1;
-        const float ray2y = y2 - y1;
-
-        const float dotProduct = ray1x * ray2x + ray1y * ray2y;
-        const float lineLengthSqr = GeometryUtils::SQUARE_FLOAT(ray2x)
-                + GeometryUtils::SQUARE_FLOAT(ray2y);
-        if (lineLengthSqr <= 0.0f) {
-            // Return point to the point distance.
-            return getSquaredDistanceFloat(x, y, x1, y1);
-        }
-        const float projectionLengthSqr = dotProduct / lineLengthSqr;
-
-        float projectionX;
-        float projectionY;
-        if (!extend && projectionLengthSqr < 0.0f) {
-            projectionX = x1;
-            projectionY = y1;
-        } else if (!extend && projectionLengthSqr > 1.0f) {
-            projectionX = x2;
-            projectionY = y2;
-        } else {
-            projectionX = x1 + projectionLengthSqr * ray2x;
-            projectionY = y1 + projectionLengthSqr * ray2y;
-        }
-        return getSquaredDistanceFloat(x, y, projectionX, projectionY);
-    }
-
      static AK_FORCE_INLINE bool isMatchOrProximityChar(const ProximityType type) {
          return type == MATCH_CHAR || type == PROXIMITY_CHAR || type == ADDITIONAL_PROXIMITY_CHAR;
      }

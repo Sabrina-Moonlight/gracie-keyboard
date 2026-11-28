@@ -119,10 +119,6 @@ class DicNodeStateOutput {
         return mPrevWordStart;
     }
 
-    int getOutputCodePointAt(const int id) const {
-        return mOutputCodePoints[id];
-    }
-
  private:
     DISALLOW_COPY_AND_ASSIGN(DicNodeStateOutput);
 

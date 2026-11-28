@@ -72,11 +72,6 @@ import org.futo.inputmethod.latin.uix.settings.pages.themes.CustomThemeScreen
 import org.futo.inputmethod.latin.uix.settings.pages.themes.DeleteCustomThemeDialog
 import org.futo.inputmethod.latin.uix.settings.pages.themes.ThemeScreen
 
-// Utility function for quick error messages
-fun NavHostController.navigateToError(title: String, body: String) {
-    this.navigate(Route.Error(title, body))
-}
-
 fun NavHostController.navigateToInfo(title: String, body: String) {
     this.navigate(Route.Info(title, body))
 }

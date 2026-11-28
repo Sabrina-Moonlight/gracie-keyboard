@@ -49,34 +49,6 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-private fun getRecordingDeviceKind(type: Int): String {
-    return when (type) {
-        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "BUILTIN"
-        AudioDeviceInfo.TYPE_BUILTIN_MIC -> "BUILTIN"
-        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BLUETOOTH_SCO"
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "BLUETOOTH_A2DP"
-        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "WIRED_HEADSET"
-        AudioDeviceInfo.TYPE_HDMI -> "HDMI"
-        AudioDeviceInfo.TYPE_TELEPHONY -> "TELEPHONY"
-        AudioDeviceInfo.TYPE_DOCK -> "DOCK"
-        AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB_ACCESSORY"
-        AudioDeviceInfo.TYPE_USB_DEVICE -> "USB_DEVICE"
-        AudioDeviceInfo.TYPE_USB_HEADSET -> "USB_HEADSET"
-        AudioDeviceInfo.TYPE_FM_TUNER -> "FM_TUNER"
-        AudioDeviceInfo.TYPE_TV_TUNER -> "TV_TUNER"
-        AudioDeviceInfo.TYPE_LINE_ANALOG -> "LINE_ANALOG"
-        AudioDeviceInfo.TYPE_LINE_DIGITAL -> "LINE_DIGITAL"
-        AudioDeviceInfo.TYPE_IP -> "IP"
-        AudioDeviceInfo.TYPE_BUS -> "BUS"
-        AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "REMOTE_SUBMIX"
-        AudioDeviceInfo.TYPE_BLE_HEADSET -> "BLE_HEADSET"
-        AudioDeviceInfo.TYPE_HDMI_ARC -> "HDMI_ARC"
-        AudioDeviceInfo.TYPE_HDMI_EARC -> "HDMI_EARC"
-        AudioDeviceInfo.TYPE_DOCK_ANALOG -> "DOCK_ANALOG"
-        else -> "unknown@${type}"
-    }
-}
-
 data class RecordingSettings(
     val preferBluetoothMic: Boolean,
     val requestAudioFocus: Boolean,
@@ -113,8 +85,6 @@ class AudioRecognizer(
     private var loadModelJob: Job? = null
 
     private var focusRequest: AudioFocusRequest? = null
-
-    private var communicationDevice = "unknown"
 
     private fun focusAudio() {
         unfocusAudio()

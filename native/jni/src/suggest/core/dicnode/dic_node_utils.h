@@ -45,8 +45,6 @@ class DicNodeUtils {
 
  private:
     DISALLOW_IMPLICIT_CONSTRUCTORS(DicNodeUtils);
-    // Max number of bigrams to look up
-    static const int MAX_BIGRAMS_CONSIDERED_PER_CONTEXT = 500;
 };
 } // namespace latinime
 #endif // LATINIME_DIC_NODE_UTILS_H

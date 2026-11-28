@@ -106,9 +106,6 @@ class ProximityInfo {
     bool hasTouchPositionCorrectionData() const { return HAS_TOUCH_POSITION_CORRECTION_DATA; }
     int getMostCommonKeyWidth() const { return MOST_COMMON_KEY_WIDTH; }
     int getMostCommonKeyWidthSquare() const { return MOST_COMMON_KEY_WIDTH_SQUARE; }
-    float getNormalizedSquaredMostCommonKeyHypotenuse() const {
-        return NORMALIZED_SQUARED_MOST_COMMON_KEY_HYPOTENUSE;
-    }
     int getKeyCount() const { return KEY_COUNT; }
     int getCellHeight() const { return CELL_HEIGHT; }
     int getCellWidth() const { return CELL_WIDTH; }
@@ -116,7 +113,6 @@ class ProximityInfo {
     int getGridHeight() const { return GRID_HEIGHT; }
     int getKeyboardWidth() const { return KEYBOARD_WIDTH; }
     int getKeyboardHeight() const { return KEYBOARD_HEIGHT; }
-    float getKeyboardHypotenuse() const { return KEYBOARD_HYPOTENUSE; }
 
     int getKeyCenterXOfKeyIdG(
             const int keyId, const int referencePointX, const bool isGeometric) const;
@@ -135,10 +131,6 @@ class ProximityInfo {
 
     AK_FORCE_INLINE int getKeyIndexOf(const int c) const {
         return ProximityInfoUtils::getKeyIndexOf(KEY_COUNT, c, &mLowerCodePointToKeyMap);
-    }
-
-    AK_FORCE_INLINE bool isCodePointOnKeyboard(const int codePoint) const {
-        return getKeyIndexOf(codePoint) != NOT_AN_INDEX;
     }
 
     AK_FORCE_INLINE std::vector<float> decomposeTapPosition(const int tapX, const int tapY) const {

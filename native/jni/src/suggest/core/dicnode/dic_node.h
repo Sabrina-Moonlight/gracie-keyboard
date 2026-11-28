@@ -148,10 +148,6 @@ class DicNode {
         PROF_NODE_COPY(&dicNode->mProfiler, mProfiler);
     }
 
-    bool isRoot() const {
-        return getNodeCodePointCount() == 0;
-    }
-
     bool hasChildren() const {
         return mDicNodeProperties.hasChildren();
     }
@@ -163,10 +159,6 @@ class DicNode {
 
     AK_FORCE_INLINE bool isFirstLetter() const {
         return getNodeCodePointCount() == 1;
-    }
-
-    bool isCached() const {
-        return mIsCachedForNextSuggestion;
     }
 
     void setCached() {
@@ -318,11 +310,6 @@ class DicNode {
     bool isZeroCostOmission() const {
         // TODO: do not hardcode and read from header
         return (getNodeCodePoint() == KEYCODE_SINGLE_QUOTE);
-    }
-
-    // TODO: remove
-    float getTerminalDiffCostG(int path) const {
-        return mDicNodeState.mDicNodeStateInput.getTerminalDiffCost(path);
     }
 
     //////////////////////

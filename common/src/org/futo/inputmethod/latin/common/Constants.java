@@ -295,19 +295,6 @@ public final class Constants {
         }
     }
 
-    @Nonnull
-    public static String printableCodes(@Nonnull final int[] codes) {
-        final StringBuilder sb = new StringBuilder();
-        boolean addDelimiter = false;
-        for (final int code : codes) {
-            if (code == NOT_A_CODE) break;
-            if (addDelimiter) sb.append(", ");
-            sb.append(printableCode(code));
-            addDelimiter = true;
-        }
-        return "[" + sb + "]";
-    }
-
     /**
      * Screen metrics (a.k.a. Device form factor) constants of
      * {@link org.futo.inputmethod.latin.R.integer#config_screen_metrics}.

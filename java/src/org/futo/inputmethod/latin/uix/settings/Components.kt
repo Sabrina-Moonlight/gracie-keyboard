@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -103,7 +101,6 @@ import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.uix.LocalKeyboardScheme
 import org.futo.inputmethod.latin.uix.LocalNavController
 import org.futo.inputmethod.latin.uix.SettingsKey
-import org.futo.inputmethod.latin.uix.getSettingBlocking
 import org.futo.inputmethod.latin.uix.theme.Typography
 import kotlin.math.pow
 
@@ -647,16 +644,6 @@ fun ScrollableList(modifier: Modifier = Modifier, spacing: Dp = 0.dp, horizontal
     }
 }
 
-@Composable
-fun SettingListLazy(content: LazyListScope.() -> Unit) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-    ) {
-        content()
-    }
-}
-
 
 enum class NavigationItemStyle {
     HomePrimary,
@@ -720,32 +707,6 @@ fun NavigationItem(title: String, style: NavigationItemStyle, navigate: () -> Un
             else -> {}
         }
     }
-}
-
-@Composable
-fun SettingTextField(title: String, placeholder: String, field: SettingsKey<String>) {
-    val context = LocalContext.current
-
-    val personalDict = useDataStore(field)
-    val textFieldValue = remember { mutableStateOf(context.getSettingBlocking(
-        field.key, field.default)) }
-
-    LaunchedEffect(textFieldValue.value) {
-        personalDict.setValue(textFieldValue.value)
-    }
-
-    ScreenTitle(title)
-
-    TextField(
-        value = textFieldValue.value,
-        onValueChange = {
-            textFieldValue.value = it
-        },
-        placeholder = { Text(placeholder) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp, 4.dp),
-    )
 }
 
 /*

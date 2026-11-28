@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.text.input.ImeOptions
 import androidx.compose.ui.text.input.PlatformImeOptions
@@ -43,7 +42,6 @@ fun DevLayoutList(navController: NavHostController = rememberNavController()) {
         LayoutManager.getAllLayoutNames(context)
     }
 
-    val keyboardController = LocalSoftwareKeyboardController.current
     val textInputService = LocalTextInputService.current
     val session = remember { mutableStateOf<TextInputSession?>(null) }
 

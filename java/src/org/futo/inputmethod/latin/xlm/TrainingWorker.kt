@@ -2,7 +2,6 @@ package org.futo.inputmethod.latin.xlm
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
-import androidx.datastore.preferences.core.intPreferencesKey
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /*
@@ -302,8 +301,6 @@ public fun scheduleTrainingWorkerImmediately(context: Context, model: ModelInfoL
     workManager.enqueue(workRequest)
 }
 */
-
-val NUM_TRAINING_RUNS_KEY = intPreferencesKey("training_runs_count")
 
 const val CHANNEL_ID = "TRAINING"
 const val NOTIFICATION_ID = 1

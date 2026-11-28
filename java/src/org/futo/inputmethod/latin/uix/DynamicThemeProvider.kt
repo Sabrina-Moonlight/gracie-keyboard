@@ -75,10 +75,6 @@ interface DynamicThemeProvider {
             return (provider?.getColor(i)) ?: keyAttr.getColor(i, default)
         }
 
-        fun getDrawableOrDefault(i: Int, keyAttr: TypedArray, provider: DynamicThemeProvider?): Drawable? {
-            return (provider?.getDrawable(i)) ?: keyAttr.getDrawable(i)
-        }
-
         @JvmStatic
         fun obtainFromContext(context: Context): DynamicThemeProvider {
             if (context is DynamicThemeProviderOwner) {

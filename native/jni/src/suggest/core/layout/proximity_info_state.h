@@ -135,10 +135,6 @@ class ProximityInfoState {
 
     bool hasSpaceProximity(const int index) const;
 
-    int getLengthCache(const int index) const {
-        return mSampledLengthCache[index];
-    }
-
     bool isContinuousSuggestionPossible() const {
         return mIsContinuousSuggestionPossible;
     }
@@ -152,10 +148,6 @@ class ProximityInfoState {
             const bool checkProximityChars, int *proximityIndex = 0) const;
 
     ProximityType getProximityTypeG(const int index, const int codePoint) const;
-
-    float getSpeedRate(const int index) const {
-        return mSpeedRates[index];
-    }
 
     AK_FORCE_INLINE int getBeelineSpeedPercentile(const int id) const {
         return mBeelineSpeedPercentiles[id];

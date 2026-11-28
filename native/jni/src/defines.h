@@ -234,7 +234,6 @@ static inline void showStackTrace() {
 #define MAX_PERCENTILE 100
 
 #define NOT_A_CODE_POINT (-1)
-#define NOT_A_DISTANCE (-1)
 #define NOT_A_COORDINATE (-1)
 #define NOT_AN_INDEX (-1)
 #define NOT_A_PROBABILITY (-1)

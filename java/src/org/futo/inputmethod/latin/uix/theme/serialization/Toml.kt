@@ -191,9 +191,6 @@ private data class SerializedTomlFile(
     fun lookupBorder(name: String) =
         asset.border.firstOrNull { it.name == name } ?: Asset.Border(name)
 
-    fun lookupIcon(name: String) =
-        asset.icon.firstOrNull { it.name == name } ?: Asset.Icon(name)
-
     private fun String.fromNamedColor() = when(this) {
             "primary" ->    colors.primary
             "on_primary" ->     colors.on_primary

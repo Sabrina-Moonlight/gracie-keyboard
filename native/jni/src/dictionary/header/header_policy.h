@@ -158,10 +158,6 @@ class HeaderPolicy : public DictionaryHeaderStructurePolicy {
         return mRequiresGermanUmlautProcessing;
     }
 
-    AK_FORCE_INLINE int getDate() const {
-        return mDate;
-    }
-
     AK_FORCE_INLINE int getLastDecayedTime() const {
         return mLastDecayedTime;
     }

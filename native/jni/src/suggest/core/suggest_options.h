@@ -38,18 +38,10 @@ class SuggestOptions{
         return getBoolOption(BLOCK_OFFENSIVE_WORDS);
     }
 
-    AK_FORCE_INLINE bool enableSpaceAwareGesture() const {
-        return getBoolOption(SPACE_AWARE_GESTURE_ENABLED);
-    }
-
     AK_FORCE_INLINE float weightForLocale() const {
         // The weight is in thousands and we want the real value, so we divide by 1000.
         // NativeSuggestOptions#setWeightForLocale does the opposite processing in Java.
         return static_cast<float>(getIntOption(WEIGHT_FOR_LOCALE_IN_THOUSANDS)) / 1000.0f;
-    }
-
-    AK_FORCE_INLINE bool getAdditionalFeaturesBoolOption(const int key) const {
-        return getBoolOption(key + ADDITIONAL_FEATURES_OPTIONS);
     }
 
  private:

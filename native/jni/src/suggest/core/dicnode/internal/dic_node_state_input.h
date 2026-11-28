@@ -79,10 +79,6 @@ class DicNodeStateInput {
         return mPrevCodePoint[pointerId];
     }
 
-    float getTerminalDiffCost(const int pointerId) const {
-        return mTerminalDiffCost[pointerId];
-    }
-
  private:
     DISALLOW_COPY_AND_ASSIGN(DicNodeStateInput);
 

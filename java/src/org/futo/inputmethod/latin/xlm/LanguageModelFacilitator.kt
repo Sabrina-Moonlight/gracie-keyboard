@@ -9,7 +9,6 @@ import androidx.lifecycle.LifecycleCoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.futo.inputmethod.engine.general.OnGetSuggestedWordsCallbackWithInputStyle
@@ -146,10 +145,8 @@ public class LanguageModelFacilitator(
         val inputStyle: Int,
         val sequenceId: Int
     )
-    private val sharedFlow = MutableSharedFlow<PredictionInputValues>(replay = 0, extraBufferCapacity = 1)
 
     private var currentSequenceId = 0
-    private val sequenceIdFinishedFlow = MutableSharedFlow<Pair<PredictionInputValues, SuggestedWords?>>(replay = 1, extraBufferCapacity = 1)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val languageModelScope = LanguageModelScope

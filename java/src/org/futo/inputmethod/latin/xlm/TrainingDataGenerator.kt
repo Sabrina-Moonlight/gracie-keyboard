@@ -248,37 +248,4 @@ object TrainingDataGenerator {
     }
 
 
-    private val permittedCharacters = "abcdefghijklmnopqrstuvwxyz'-".toHashSet()
-    fun suitableToMisspell(word: String): Boolean {
-        return permittedCharacters.containsAll(word.lowercase().toList())
-    }
-    fun randomlyMisspellWords(text: String, proportion: Float = 0.333f, correctness: Float = 0.8f): String {
-        val words = text.split(" ").toMutableList()
-        val wordsToMisspell = mutableListOf<Int>()
-
-        for(i in 0 until (words.size * proportion).toInt()) {
-            val remainingIndices = words.indices.toSet().subtract(wordsToMisspell.toSet()).toList()
-            if(remainingIndices.isEmpty()) break;
-
-            val wordToMisspell = remainingIndices[Random.nextInt(remainingIndices.indices)]
-
-            if(suitableToMisspell(words[wordToMisspell])) {
-                wordsToMisspell.add(wordToMisspell)
-            }
-        }
-
-        wordsToMisspell.toSet().forEach { i ->
-            val misspelling = wordMisspelling(words[i], correctness)
-            if(misspelling.isNotBlank()) {
-                words[i] = misspelling
-            }
-        }
-
-        return words.joinToString(separator=" ").trim()
-            .replace("  ", " ")
-            .replace("  ", " ")
-            // Do not put spaces after these tokens, as it messes up tokenization
-            .replace("$TOKENIZER_BEGIN_CORRECTION ", TOKENIZER_BEGIN_CORRECTION)
-            .replace("$TOKENIZER_END_CORRECTION ", TOKENIZER_END_CORRECTION)
-    }
 }

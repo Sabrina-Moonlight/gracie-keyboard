@@ -39,7 +39,6 @@
 #else
 #define PROF_SPACE_SUBSTITUTION(profiler)
 #define PROF_SPACE_OMISSION(profiler)
-#define PROF_ADDITONAL_PROXIMITY(profiler)
 #define PROF_SUBSTITUTION(profiler)
 #define PROF_OMISSION(profiler)
 #define PROF_INSERTION(profiler)

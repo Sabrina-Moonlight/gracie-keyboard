@@ -9,8 +9,6 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.StateListDrawable
 import android.util.Log
 import android.util.TypedValue
 import androidx.annotation.ColorInt
@@ -232,25 +230,6 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         }
     }
 
-    private fun coloredOval(@ColorInt color: Int): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            cornerRadius = Float.MAX_VALUE
-            setColor(color)
-        }
-    }
-
-    private fun StateListDrawable.addStateWithHighlightLayerOnPressed(@ColorInt highlight: Int, stateSet: IntArray, drawable: Drawable, cornerRadius: Dp = 8.dp) {
-        addState(intArrayOf(android.R.attr.state_pressed) + stateSet, LayerDrawable(
-            arrayOf(
-                drawable,
-                coloredRoundedRectangle(highlight, dp(cornerRadius))
-            )
-        )
-        )
-        addState(stateSet, drawable)
-    }
-
     private fun makeVisualStyle(background: Int, foreground: Int, highlight: Int, foregroundPressed: Int, roundedness: Dp): VisualStyleDescriptor {
         val bg = coloredRoundedRectangle(background, dp(roundedness))
         val bgPressed = coloredRoundedRectangle(Color(highlight).compositeOver(Color(background)).toArgb(), dp(roundedness))
@@ -316,10 +295,8 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         val onPrimaryContainer = colorScheme.onPrimaryContainer.toArgb()
 
         val onPrimary = colorScheme.onPrimary.toArgb()
-        val onPrimaryThird = colorScheme.onPrimary.copy(alpha = 0.33f).toArgb()
         val onSecondary = colorScheme.onSecondary.toArgb()
         val onBackground = colorScheme.onBackground.toArgb()
-        val onBackgroundHalf = colorScheme.onBackground.copy(alpha = 0.5f).toArgb()
         val onBackgroundThird = colorScheme.onBackground.copy(alpha = 0.33f).toArgb()
 
         val transparent = Color.Transparent.toArgb()
@@ -353,7 +330,6 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         val onKeyColorHalf = Color(onKeyColor).copy(alpha = 0.5f).toArgb()
         val onKeyColorThird = Color(onKeyColor).copy(alpha = 0.33f).toArgb()
 
-        val enterKeyBackground = if(expertMode) { functionalKeyColor } else { primary }
         val enterKeyForeground = if(expertMode) { onBackgroundThird } else { onPrimary }
 
         colors[R.styleable.Keyboard_Key_keyTextColor] = onKeyColor
