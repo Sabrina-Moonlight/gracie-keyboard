@@ -38,8 +38,6 @@ public class SuggestedWords {
     public static final int INPUT_STYLE_TYPING = 1;
     public static final int INPUT_STYLE_UPDATE_BATCH = 2;
     public static final int INPUT_STYLE_TAIL_BATCH = 3;
-    public static final int INPUT_STYLE_APPLICATION_SPECIFIED = 4;
-    public static final int INPUT_STYLE_RECORRECTION = 5;
     public static final int INPUT_STYLE_PREDICTION = 6;
     public static final int INPUT_STYLE_BEGINNING_OF_SENTENCE_PREDICTION = 7;
 

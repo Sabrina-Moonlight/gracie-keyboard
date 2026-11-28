@@ -34,10 +34,6 @@ public final class TargetPackageInfoGetterTask extends
         return sCache.get(packageName);
     }
 
-    public static void removeCachedPackageInfo(final String packageName) {
-        sCache.remove(packageName);
-    }
-
     private Context mContext;
     private final AsyncResultHolder<AppWorkaroundsUtils> mResult;
 

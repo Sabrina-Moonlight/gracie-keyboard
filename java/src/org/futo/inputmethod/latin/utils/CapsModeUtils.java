@@ -19,48 +19,13 @@ package org.futo.inputmethod.latin.utils;
 import android.text.InputType;
 import android.text.TextUtils;
 
-import org.futo.inputmethod.latin.WordComposer;
 import org.futo.inputmethod.latin.common.Constants;
-import org.futo.inputmethod.latin.common.StringUtils;
 import org.futo.inputmethod.latin.settings.SpacingAndPunctuations;
 
-import java.util.ArrayList;
-import java.util.Locale;
 
 public final class CapsModeUtils {
     private CapsModeUtils() {
         // This utility class is not publicly instantiable.
-    }
-
-    /**
-     * Apply an auto-caps mode to a string.
-     *
-     * This intentionally does NOT apply manual caps mode. It only changes the capitalization if
-     * the mode is one of the auto-caps modes.
-     * @param s The string to capitalize.
-     * @param capitalizeMode The mode in which to capitalize.
-     * @param locale The locale for capitalizing.
-     * @return The capitalized string.
-     */
-    public static String applyAutoCapsMode(final String s, final int capitalizeMode,
-            final Locale locale) {
-        if (WordComposer.CAPS_MODE_AUTO_SHIFT_LOCKED == capitalizeMode) {
-            return s.toUpperCase(locale);
-        } else if (WordComposer.CAPS_MODE_AUTO_SHIFTED == capitalizeMode) {
-            return StringUtils.capitalizeFirstCodePoint(s, locale);
-        } else {
-            return s;
-        }
-    }
-
-    /**
-     * Return whether a constant represents an auto-caps mode (either auto-shift or auto-shift-lock)
-     * @param mode The mode to test for
-     * @return true if this represents an auto-caps mode, false otherwise
-     */
-    public static boolean isAutoCapsMode(final int mode) {
-        return WordComposer.CAPS_MODE_AUTO_SHIFTED == mode
-                || WordComposer.CAPS_MODE_AUTO_SHIFT_LOCKED == mode;
     }
 
     /**
@@ -328,30 +293,4 @@ public final class CapsModeUtils {
         return (START == state || LETTER == state) ? noCaps : caps;
     }
 
-    /**
-     * Convert capitalize mode flags into human readable text.
-     *
-     * @param capsFlags The modes flags to be converted. It may be any combination of
-     * {@link TextUtils#CAP_MODE_CHARACTERS}, {@link TextUtils#CAP_MODE_WORDS}, and
-     * {@link TextUtils#CAP_MODE_SENTENCES}.
-     * @return the text that describe the <code>capsMode</code>.
-     */
-    public static String flagsToString(final int capsFlags) {
-        final int capsFlagsMask = TextUtils.CAP_MODE_CHARACTERS | TextUtils.CAP_MODE_WORDS
-                | TextUtils.CAP_MODE_SENTENCES;
-        if ((capsFlags & ~capsFlagsMask) != 0) {
-            return "unknown<0x" + Integer.toHexString(capsFlags) + ">";
-        }
-        final ArrayList<String> builder = new ArrayList<>();
-        if ((capsFlags & android.text.TextUtils.CAP_MODE_CHARACTERS) != 0) {
-            builder.add("characters");
-        }
-        if ((capsFlags & android.text.TextUtils.CAP_MODE_WORDS) != 0) {
-            builder.add("words");
-        }
-        if ((capsFlags & android.text.TextUtils.CAP_MODE_SENTENCES) != 0) {
-            builder.add("sentences");
-        }
-        return builder.isEmpty() ? "none" : TextUtils.join("|", builder);
-    }
 }

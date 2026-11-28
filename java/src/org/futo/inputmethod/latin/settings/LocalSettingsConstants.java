@@ -20,10 +20,6 @@ package org.futo.inputmethod.latin.settings;
  * Collection of device specific preference constants.
  */
 public class LocalSettingsConstants {
-    // Preference file for storing preferences that are tied to a device
-    // and are not backed up.
-    public static final String PREFS_FILE = "local_prefs";
-
     // Preference key for the current account.
     // Do not restore.
     public static final String PREF_ACCOUNT_NAME = "pref_account_name";

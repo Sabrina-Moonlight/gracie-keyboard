@@ -24,7 +24,6 @@ import java.lang.Thread.UncaughtExceptionHandler;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Utilities to manage executors.
@@ -63,15 +62,6 @@ public class ExecutorUtils {
         }
     }
 
-    @UsedForTesting
-    private static ScheduledExecutorService sExecutorServiceForTests;
-
-    @UsedForTesting
-    public static void setExecutorServiceForTests(
-            final ScheduledExecutorService executorServiceForTests) {
-        sExecutorServiceForTests = executorServiceForTests;
-    }
-
     //
     // Public methods used to schedule a runnable for execution.
     //
@@ -81,38 +71,11 @@ public class ExecutorUtils {
      * @return scheduled executor service used to run background tasks
      */
     public static ScheduledExecutorService getBackgroundExecutor(final String name) {
-        if (sExecutorServiceForTests != null) {
-            return sExecutorServiceForTests;
-        }
         switch (name) {
             case KEYBOARD:
                 return sKeyboardExecutorService;
             case SPELLING:
                 return sSpellingExecutorService;
-            default:
-                throw new IllegalArgumentException("Invalid executor: " + name);
-        }
-    }
-
-    public static void killTasks(final String name) {
-        final ScheduledExecutorService executorService = getBackgroundExecutor(name);
-        executorService.shutdownNow();
-        try {
-            executorService.awaitTermination(5, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Log.wtf(TAG, "Failed to shut down: " + name);
-        }
-        if (executorService == sExecutorServiceForTests) {
-            // Don't do anything to the test service.
-            return;
-        }
-        switch (name) {
-            case KEYBOARD:
-                sKeyboardExecutorService = newExecutorService(KEYBOARD);
-                break;
-            case SPELLING:
-                sSpellingExecutorService = newExecutorService(SPELLING);
-                break;
             default:
                 throw new IllegalArgumentException("Invalid executor: " + name);
         }
@@ -132,11 +95,6 @@ public class ExecutorUtils {
                 throw new IllegalArgumentException("Attempting to construct an empty chain");
             }
             mRunnables = runnables;
-        }
-
-        @UsedForTesting
-        public Runnable[] getRunnables() {
-            return mRunnables;
         }
 
         @Override

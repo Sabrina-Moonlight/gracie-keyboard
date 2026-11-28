@@ -269,7 +269,7 @@ public final class Suggest {
 
         // normal dictionary has "i" -> "I" shortcut but some experimental ones don't
         final boolean consideredWordIsLongEnough = (consideredWord.length() > 1) ||
-                (consideredWord.equalsIgnoreCase("i") && locale.getLanguage().equals("en"));
+                (consideredWord.equalsIgnoreCase("i") && locale != null && locale.getLanguage().equals("en"));
 
         // We allow auto-correction if whitelisting is not required or the word is whitelisted,
         // or if the word had more than one char and was not suggested.
@@ -587,11 +587,12 @@ public final class Suggest {
     /* package for test */ static SuggestedWordInfo getTransformedSuggestedWordInfo(
             final SuggestedWordInfo wordInfo, final Locale locale, final boolean isAllUpperCase,
             final boolean isOnlyFirstCharCapitalized, final int trailingSingleQuotesCount) {
+        final Locale safeLocale = locale == null ? Locale.ROOT : locale;
         final StringBuilder sb = new StringBuilder(wordInfo.mWord.length());
         if (isAllUpperCase) {
-            sb.append(wordInfo.mWord.toUpperCase(locale));
+            sb.append(wordInfo.mWord.toUpperCase(safeLocale));
         } else if (isOnlyFirstCharCapitalized) {
-            sb.append(StringUtils.capitalizeFirstCodePoint(wordInfo.mWord, locale));
+            sb.append(StringUtils.capitalizeFirstCodePoint(wordInfo.mWord, safeLocale));
         } else {
             sb.append(wordInfo.mWord);
         }

@@ -273,7 +273,7 @@ public class RichInputMethodManager {
                         .getEnabledInputMethodSubtypeList(imi, true);
 
                 for(int i=0; i<subtypes.size(); i++) {
-                    final InputMethodSubtype subtype = imi.getSubtypeAt(i);
+                    final InputMethodSubtype subtype = subtypes.get(i);
                     if ("voice".equals(subtype.getMode())) {
                         mShortcutSubtype = subtype;
                         break;

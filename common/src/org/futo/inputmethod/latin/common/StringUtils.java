@@ -575,16 +575,6 @@ public final class StringUtils {
         return true;
     }
 
-    public static boolean isEmptyStringOrWhiteSpaces(@Nonnull final String s) {
-        final int N = codePointCount(s);
-        for (int i = 0; i < N; ++i) {
-            if (!Character.isWhitespace(s.codePointAt(i))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     @UsedForTesting
     @Nonnull
     public static String byteArrayToHexString(@Nullable final byte[] bytes) {

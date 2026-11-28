@@ -599,8 +599,6 @@ public final class InputLogic {
             // If the user is in the middle of correcting a word, we should learn it before moving
             // the cursor away.
             if (!TextUtils.isEmpty(mWordBeingCorrectedByCursor)) {
-                final int timeStampInSeconds = (int)TimeUnit.MILLISECONDS.toSeconds(
-                        System.currentTimeMillis());
                 performAdditionToUserHistoryDictionary(settingsValues, mWordBeingCorrectedByCursor,
                         NgramContext.EMPTY_PREV_WORDS_INFO, -1);
             }
@@ -1365,7 +1363,7 @@ public final class InputLogic {
                 // Workaround for i.e., e.g., which are common enough in English to warrant a specific
                 // exception in the automatic spacing logic
                 if(codePoint == Constants.CODE_PERIOD && canInsertAutoSpace(settingsValues)
-                        && settingsValues.mLocale.getLanguage() == "en" && mLastEvents.size() >= 4) {
+                        && settingsValues.mLocale != null && "en".equals(settingsValues.mLocale.getLanguage()) && mLastEvents.size() >= 4) {
 
                     synchronized(mLastEvents) {
                         final Iterator<Event> it = mLastEvents.descendingIterator();
@@ -2130,9 +2128,6 @@ public final class InputLogic {
         }
         mWordComposer.setCursorPositionWithinWord(
                 typedWordString.codePointCount(0, numberOfCharsInWordBeforeCursor));
-        //if (forStartInput) {
-        //    mConnection.maybeMoveTheCursorAroundAndRestoreToWorkaroundABug();
-        //}
         mConnection.setComposingRegion(expectedCursorPosition - numberOfCharsInWordBeforeCursor,
                 expectedCursorPosition + range.getNumberOfCharsInWordAfterCursor(), typedWordString);
 
@@ -2750,13 +2745,7 @@ public final class InputLogic {
             startTimeMillis = System.currentTimeMillis();
             Log.d(TAG, "commitChosenWord() : [" + chosenWord + "]");
         }
-        final SuggestedWords suggestedWords = mSuggestedWords;
-        // TODO: Locale should be determined based on context and the text given.
-        final Locale locale = getDictionaryFacilitatorLocale();
         final CharSequence chosenWordWithSuggestions = chosenWord;
-        // b/21926256
-        //      SuggestionSpanUtils.getTextWithSuggestionSpan(mLatinIME, chosenWord,
-        //                suggestedWords, locale);
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = System.currentTimeMillis() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "

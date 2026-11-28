@@ -160,7 +160,6 @@ public final class FormatSpec {
      */
 
     public static final int MAGIC_NUMBER = 0x9BC13AFE;
-    static final int NOT_A_VERSION_NUMBER = -1;
 
     // These MUST have the same values as the relevant constants in format_utils.h.
     // From version 2.01 on, we use version * 100 + revision as a version number. That allows
@@ -175,8 +174,6 @@ public final class FormatSpec {
     // format version for Fava Dictionaries.
     public static final int VERSION_DELIGHT3 = 86736212;
     public static final int MINIMUM_SUPPORTED_VERSION_OF_CODE_POINT_TABLE = VERSION201;
-    // Dictionary version used for testing.
-    public static final int VERSION4_ONLY_FOR_TESTING = 399;
     public static final int VERSION402 = 402;
     public static final int VERSION403 = 403;
     public static final int VERSION4 = VERSION403;
@@ -230,12 +227,10 @@ public final class FormatSpec {
     static final int LARGE_PTNODE_ARRAY_SIZE_FIELD_SIZE_FLAG = 0x8000;
     static final int MAX_PTNODES_IN_A_PT_NODE_ARRAY = 0x7FFF; // 32767
     static final int MAX_BIGRAMS_IN_A_PTNODE = 10000;
-    static final int MAX_SHORTCUT_LIST_SIZE_IN_A_PTNODE = 0xFFFF;
 
     static final int MAX_TERMINAL_FREQUENCY = 255;
     static final int MAX_BIGRAM_FREQUENCY = 15;
 
-    public static final int SHORTCUT_WHITELIST_FREQUENCY = 15;
 
     // This option needs to be the same numeric value as the one in binary_format.h.
     static final int NOT_VALID_WORD = -99;
@@ -243,7 +238,6 @@ public final class FormatSpec {
     static final int UINT8_MAX = 0xFF;
     static final int UINT16_MAX = 0xFFFF;
     static final int UINT24_MAX = 0xFFFFFF;
-    static final int MSB8 = 0x80;
     static final int MINIMAL_ONE_BYTE_CHARACTER_VALUE = 0x20;
     static final int MAXIMAL_ONE_BYTE_CHARACTER_VALUE = 0xFF;
 

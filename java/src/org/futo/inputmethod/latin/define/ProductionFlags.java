@@ -30,25 +30,9 @@ public final class ProductionFlags {
     public static final boolean INCLUDE_RAW_SUGGESTIONS = false;
 
     /**
-     * When false, the metrics logging is not yet ready to be enabled.
-     */
-    public static final boolean IS_METRICS_LOGGING_SUPPORTED = false;
-
-    /**
-     * When {@code false}, the split keyboard is not yet ready to be enabled.
-     */
-    public static final boolean IS_SPLIT_KEYBOARD_SUPPORTED = true;
-
-    /**
      * When {@code false}, account sign-in in keyboard is not yet ready to be enabled.
      */
     public static final boolean ENABLE_ACCOUNT_SIGN_IN = false;
-
-    /**
-     * When {@code true}, user history dictionary sync feature is ready to be enabled.
-     */
-    public static final boolean ENABLE_USER_HISTORY_DICTIONARY_SYNC =
-            ENABLE_ACCOUNT_SIGN_IN && false;
 
     /**
      * When {@code true}, the IME maintains per account {@link UserHistoryDictionary}.

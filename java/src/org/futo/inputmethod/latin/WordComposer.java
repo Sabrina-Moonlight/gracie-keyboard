@@ -18,7 +18,6 @@ package org.futo.inputmethod.latin;
 
 import android.util.Log;
 
-import org.futo.inputmethod.annotations.UsedForTesting;
 import org.futo.inputmethod.event.CombinerChain;
 import org.futo.inputmethod.event.Event;
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo;
@@ -524,15 +523,5 @@ public final class WordComposer {
 
     public String getRejectedBatchModeSuggestion() {
         return mRejectedBatchModeSuggestion;
-    }
-
-    @UsedForTesting
-    void addInputPointerForTest(int index, int keyX, int keyY) {
-        mInputPointers.addPointerAt(index, keyX, keyY, 0, 0);
-    }
-
-    @UsedForTesting
-    void setTypedWordCacheForTests(String typedWordCacheForTests) {
-        mTypedWordCache = typedWordCacheForTests;
     }
 }

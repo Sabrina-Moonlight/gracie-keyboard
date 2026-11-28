@@ -31,12 +31,6 @@ public class ContactsDictionaryConstants {
     public static final String[] PROJECTION_ID_ONLY = { BaseColumns._ID };
 
     /**
-     * Frequency for contacts information into the dictionary
-     */
-    public static final int FREQUENCY_FOR_CONTACTS = 40;
-    public static final int FREQUENCY_FOR_CONTACTS_BIGRAM = 90;
-
-    /**
      *  Do not attempt to query contacts if there are more than this many entries.
      */
     public static final int MAX_CONTACTS_PROVIDER_QUERY_LIMIT = 10000;

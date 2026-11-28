@@ -927,7 +927,6 @@ public class LatinIMELegacy implements KeyboardActionListener,
         if (!ProductionFlags.IS_HARDWARE_KEYBOARD_SUPPORTED) {
             return false;
         }
-        final long keyIdentifier = keyEvent.getDeviceId() << 32 + keyEvent.getKeyCode();
         // TODO: Seems unused, nothing is ever even added to this set, so this is always false
         //if (mInputLogic.mCurrentlyPressedHardwareKeys.remove(keyIdentifier)) {
         //    return true;
@@ -945,7 +944,7 @@ public class LatinIMELegacy implements KeyboardActionListener,
         @Override
         public void onReceive(final Context context, final Intent intent) {
             final String action = intent.getAction();
-            if (action.equals(AudioManager.RINGER_MODE_CHANGED_ACTION)) {
+            if (AudioManager.RINGER_MODE_CHANGED_ACTION.equals(action)) {
                 AudioAndHapticFeedbackManager.getInstance().onRingerModeChanged();
             }
         }

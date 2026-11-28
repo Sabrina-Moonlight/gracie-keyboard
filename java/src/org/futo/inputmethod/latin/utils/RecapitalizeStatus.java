@@ -24,7 +24,6 @@ import java.util.Locale;
  * The status of the current recapitalize process.
  */
 public class RecapitalizeStatus {
-    public static final int NOT_A_RECAPITALIZE_MODE = -1;
     public static final int CAPS_MODE_ORIGINAL_MIXED_CASE = 0;
     public static final int CAPS_MODE_ALL_LOWER = 1;
     public static final int CAPS_MODE_FIRST_WORD_UPPER = 2;
@@ -48,17 +47,6 @@ public class RecapitalizeStatus {
             return CAPS_MODE_FIRST_WORD_UPPER;
         } else {
             return CAPS_MODE_ORIGINAL_MIXED_CASE;
-        }
-    }
-
-    public static String modeToString(final int recapitalizeMode) {
-        switch (recapitalizeMode) {
-        case NOT_A_RECAPITALIZE_MODE: return "undefined";
-        case CAPS_MODE_ORIGINAL_MIXED_CASE: return "mixedCase";
-        case CAPS_MODE_ALL_LOWER: return "allLower";
-        case CAPS_MODE_FIRST_WORD_UPPER: return "firstWordUpper";
-        case CAPS_MODE_ALL_UPPER: return "allUpper";
-        default: return "unknown<" + recapitalizeMode + ">";
         }
     }
 
@@ -215,7 +203,4 @@ public class RecapitalizeStatus {
         return mCursorEndAfter;
     }
 
-    public int getCurrentMode() {
-        return ROTATION_STYLE[mRotationStyleCurrentIndex];
-    }
 }

@@ -103,7 +103,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
     private static boolean sTriesAreInvalid = false;
     public static void onAnyBinaryDictionaryClosed() {
         sTriesAreInvalid = true;
-        swipeDecoderDictionary.invalidateTries();
+        if (swipeDecoderDictionary != null) swipeDecoderDictionary.invalidateTries();
     }
 
     @Override
@@ -511,6 +511,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
         if (null == dictionaryGroup) {
             // This should never happen, but better safe than crashy
             Log.w(TAG, "Expected a dictionary group for " + locale + " but none found");
+            latchForWaitingLoadingMainDictionary.countDown();
             return;
         }
         final Dictionary mainDict =
@@ -545,12 +546,12 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 final File dictFile = dictionaryFiles.get(dictType);
                 final ExpandableBinaryDictionary dict = getSubDict(
                         dictType, context, locale, dictFile, "" /* dictNamePrefix */, account);
+                if (dict == null) {
+                    throw new RuntimeException("Unknown dictionary type: " + dictType);
+                }
                 if (additionalDictAttributes.containsKey(dictType)) {
                     dict.clearAndFlushDictionaryWithAdditionalAttributes(
                             additionalDictAttributes.get(dictType));
-                }
-                if (dict == null) {
-                    throw new RuntimeException("Unknown dictionary type: " + dictType);
                 }
                 dict.reloadDictionaryIfRequired();
                 dict.waitAllTasksForTests();
@@ -617,10 +618,6 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             dict.waitAllTasksForTests();
         }
     }
-
-    //public Locale getProbableLocaleFromNgramContext(final NgramContext ngramContext) {
-    //    ngramContext.getPrevWordCount()
-    //}
 
     @Override
     public void onWordCommitted(final String suggestion) {

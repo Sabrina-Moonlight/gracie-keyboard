@@ -122,9 +122,6 @@ public final class StatsUtils {
     public static void onDoubleSpacePeriod() {
     }
 
-    public static void onLoadSettings(SettingsValues settingsValues) {
-    }
-
     public static void onInvalidWordIdentification(final String invalidWord) {
     }
 
@@ -132,13 +129,7 @@ public final class StatsUtils {
             final InputMethodSubtype newSubtype) {
     }
 
-    public static void onSettingsActivity(final String entryPoint) {
-    }
-
     public static void onInputConnectionLaggy(final int operation, final long duration) {
-    }
-
-    public static void onDecoderLaggy(final int operation, final long duration) {
     }
 
     private static BadWordMode getBadWordMode() {
