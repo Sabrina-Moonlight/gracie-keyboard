@@ -267,6 +267,8 @@ val DefaultActionSettings = mapOf(
     ActionCategory.Disabled to listOf(MemoryDebugAction, SystemVoiceInputAction, BugViewerAction)
 )
 
+val DefaultActionKey: String = "emoji"
+
 val ActionsSettings = SettingsKey(
     stringPreferencesKey("actions_settings_map"),
     DefaultActionSettings.flattenToActionEditorItems().ensureWellFormed().serializeActionEditorItemListToString()
