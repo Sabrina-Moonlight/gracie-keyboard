@@ -1347,6 +1347,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return mComposingText;
     }
 
+    public StringBuilder getCommittedTextBeforeComposingTextForDebug() {
+        return mCommittedTextBeforeComposingText;
+    }
+
     public void send() {
         if(mIC == null) return;
         if(!(mIC instanceof InputConnectionInternalComposingWrapper)) return;

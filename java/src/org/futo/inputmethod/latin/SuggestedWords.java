@@ -188,6 +188,10 @@ public class SuggestedWords {
         return SuggestedWords.EMPTY;
     }
 
+    public SuggestedWordInfo getTypedWordInfo() {
+        return mTypedWordInfo;
+    }
+
     public SuggestedWordInfo getAutoCorrectCandidate() {
         if(!mWillAutoCorrect) return null;
         if(mSuggestedWordInfoList.size() <= INDEX_OF_AUTO_CORRECTION) return null;
