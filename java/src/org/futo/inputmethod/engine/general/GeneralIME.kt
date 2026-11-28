@@ -803,8 +803,6 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         add("autoCapsFlags = ${getCurrentAutoCapsState()}")
     }
 
-    fun debugInfoS() = debugInfo().joinToString("\n")
-
     @UsedForTesting
     override fun recycle() {
         inputLogic.recycle()

@@ -142,6 +142,9 @@ public class KeyboardAccessibilityDelegate<KV extends KeyboardView>
 
     @Override
     protected void getVisibleVirtualViews(List<Integer> virtualViewIds) {
+        if (mKeyboard == null) {
+            return;
+        }
         final List<Key> sortedKeys = mKeyboard.getSortedKeys();
         final int size = sortedKeys.size();
         for (int index = 0; index < size; index++) {

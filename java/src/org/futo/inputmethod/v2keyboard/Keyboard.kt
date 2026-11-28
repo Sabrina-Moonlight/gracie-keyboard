@@ -307,12 +307,6 @@ data class Keyboard(
 
     val subKeyboards: Map<KeyboardLayoutKind, SubKeyboard> = emptyMap(),
     val imeHint: String? = null
-
-
-    //val element: KeyboardElement = KeyboardElement.Alphabet,
-    //val rowWidthMode: RowWidthMode = RowWidthMode.PadSides,
-    //val script: Script = Script.Latin,
-    //val longPressKeysMode: LongPressKeysMode = LongPressKeysMode.UserConfigurable,
 ) {
     var id: String = ""
 

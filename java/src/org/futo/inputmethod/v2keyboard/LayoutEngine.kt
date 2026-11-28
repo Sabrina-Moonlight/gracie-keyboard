@@ -578,7 +578,7 @@ data class LayoutEngine(
             } else {
                 val last = acc.last()
                 if (last is LayoutEntry.Key && curr is LayoutEntry.Key && last.data == curr.data) {
-                    val lastVal = acc.removeAt(acc.size - 1)
+                    acc.removeAt(acc.size - 1)
                     acc.add(LayoutEntry.Key(
                         data = curr.data,
                         widthPx = last.widthPx + curr.widthPx,

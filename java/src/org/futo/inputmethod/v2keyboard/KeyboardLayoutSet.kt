@@ -46,12 +46,6 @@ enum class Script(val id: Int, val iso4letterCode: String) {
     Thai(17, "thai"),
 }
 
-fun Locale.getKeyboardScript(): Script =
-    script.lowercase().let { code ->
-        Script.entries.firstOrNull { it.iso4letterCode == code }
-            ?: Script.Unknown
-    }
-
 
 
 internal fun EditorInfo.getPrivateImeOptions(): Map<String, String> {

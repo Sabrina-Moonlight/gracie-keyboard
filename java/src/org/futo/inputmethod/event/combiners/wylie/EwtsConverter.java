@@ -1318,42 +1318,6 @@ public class EwtsConverter {
         return m_ambiguous_wylie.get(syll);
     }
 
-    private final String tib_top(Character c) {
-        return m_tib_top.get(c);
-    }
-
-    private final String tib_subjoined(Character c) {
-        return m_tib_subjoined.get(c);
-    }
-
-    private final String tib_vowel(Character c) {
-        return m_tib_vowel.get(c);
-    }
-
-    private final String tib_vowel_long(String s) {
-        return m_tib_vowel_long.get(s);
-    }
-
-    private final String tib_final_wylie(Character c) {
-        return m_tib_final_wylie.get(c);
-    }
-
-    private final String tib_final_class(Character c) {
-        return m_tib_final_class.get(c);
-    }
-
-    private final String tib_caret(String s) {
-        return m_tib_caret.get(s);
-    }
-
-    private final String tib_other(Character c) {
-        return m_tib_other.get(c);
-    }
-
-    private final boolean tib_stack(String s) {
-        return m_tib_stacks.contains(s);
-    }
-
     // split a string into Converter tokens;
     // make sure there is room for at least one null element at the end of the array
     private String[] splitIntoTokens(String str) {

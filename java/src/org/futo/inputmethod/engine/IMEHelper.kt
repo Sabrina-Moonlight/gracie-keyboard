@@ -1,7 +1,6 @@
 package org.futo.inputmethod.engine
 
 import android.content.Context
-import android.graphics.Rect
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.lifecycle.LifecycleCoroutineScope
@@ -43,12 +42,6 @@ class IMEHelper(
 
     public val currentKeyboardScriptId: Int
         get() = latinIME.latinIMELegacy.mKeyboardSwitcher.currentKeyboardScriptId
-
-    public val keyboardRect: Rect
-        get() = run {
-            val kb = latinIME.latinIMELegacy.mKeyboardSwitcher.keyboard
-            return Rect(0, 0, kb?.mBaseWidth ?: 1, kb?.mBaseHeight ?: 1)
-        }
 
     public fun updateBoostedCodePoints(codes: Set<Int>?) {
         latinIME.latinIMELegacy.mKeyboardSwitcher?.mainKeyboardView?.mKeyDetector?.let {

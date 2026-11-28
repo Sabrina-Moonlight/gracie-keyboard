@@ -19,7 +19,6 @@ package org.futo.inputmethod.compat;
 import android.view.inputmethod.EditorInfo;
 
 import java.lang.reflect.Field;
-import java.util.Locale;
 
 public final class EditorInfoCompatUtils {
     // Note that EditorInfo.IME_FLAG_FORCE_ASCII has been introduced
@@ -28,8 +27,6 @@ public final class EditorInfoCompatUtils {
             EditorInfo.class, "IME_FLAG_FORCE_ASCII");
     private static final Integer OBJ_IME_FLAG_FORCE_ASCII = (Integer) CompatUtils.getFieldValue(
             null /* receiver */, null /* defaultValue */, FIELD_IME_FLAG_FORCE_ASCII);
-    private static final Field FIELD_HINT_LOCALES = CompatUtils.getField(
-            EditorInfo.class, "hintLocales");
 
     private EditorInfoCompatUtils() {
         // This utility class is not publicly instantiable.
@@ -62,37 +59,5 @@ public final class EditorInfoCompatUtils {
         default:
             return "actionUnknown(" + actionId + ")";
         }
-    }
-
-    public static String imeOptionsName(final int imeOptions) {
-        final String action = imeActionName(imeOptions);
-        final StringBuilder flags = new StringBuilder();
-        if ((imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) {
-            flags.append("flagNoEnterAction|");
-        }
-        if ((imeOptions & EditorInfo.IME_FLAG_NAVIGATE_NEXT) != 0) {
-            flags.append("flagNavigateNext|");
-        }
-        if ((imeOptions & EditorInfo.IME_FLAG_NAVIGATE_PREVIOUS) != 0) {
-            flags.append("flagNavigatePrevious|");
-        }
-        if (hasFlagForceAscii(imeOptions)) {
-            flags.append("flagForceAscii|");
-        }
-        return (action != null) ? flags + action : flags.toString();
-    }
-
-    public static Locale getPrimaryHintLocale(final EditorInfo editorInfo) {
-        if (editorInfo == null) {
-            return null;
-        }
-        final Object localeList = CompatUtils.getFieldValue(editorInfo, null, FIELD_HINT_LOCALES);
-        if (localeList == null) {
-            return null;
-        }
-        if (LocaleListCompatUtils.isEmpty(localeList)) {
-            return null;
-        }
-        return LocaleListCompatUtils.get(localeList, 0);
     }
 }

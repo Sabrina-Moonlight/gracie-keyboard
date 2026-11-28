@@ -31,14 +31,6 @@ public final class CompatUtils {
         // This utility class is not publicly instantiable.
     }
 
-    public static Class<?> getClass(final String className) {
-        try {
-            return Class.forName(className);
-        } catch (final ClassNotFoundException e) {
-            return null;
-        }
-    }
-
     public static Method getMethod(final Class<?> targetClass, final String name,
             final Class<?>... parameterTypes) {
         if (targetClass == null || TextUtils.isEmpty(name)) {
@@ -126,10 +118,6 @@ public final class CompatUtils {
         } catch (final IllegalAccessException | IllegalArgumentException e) {
             Log.e(TAG, "Exception in setFieldValue", e);
         }
-    }
-
-    public static ClassWrapper getClassWrapper(final String className) {
-        return new ClassWrapper(getClass(className));
     }
 
     public static final class ClassWrapper {
