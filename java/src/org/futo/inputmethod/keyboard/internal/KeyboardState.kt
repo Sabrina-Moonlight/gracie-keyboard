@@ -33,14 +33,6 @@ val KeyboardLayoutKind.isAlphabet get() = when(this) {
     else -> false
 }
 
-fun KeyboardLayoutKind.toAlphaKind(): Int? = when(this) {
-    KeyboardLayoutKind.Alphabet0 -> 0
-    KeyboardLayoutKind.Alphabet1 -> 1
-    KeyboardLayoutKind.Alphabet2 -> 2
-    KeyboardLayoutKind.Alphabet3 -> 3
-    else -> null
-}
-
 fun fromAlphaKind(int: Int): KeyboardLayoutKind? = when(int) {
     0 -> KeyboardLayoutKind.Alphabet0
     1 -> KeyboardLayoutKind.Alphabet1
@@ -171,7 +163,6 @@ class KeyboardState(private val switchActions: SwitchActions) {
     companion object {
         private const val TAG = "KeyboardState"
         private val DEBUG_EVENT = BuildConfig.DEBUG
-        private const val DEBUG_INTERNAL_ACTION = false
 
         @JvmStatic
         fun shouldReleaseAllPointers(keyboard: Keyboard?, key: Key?): Boolean = when {

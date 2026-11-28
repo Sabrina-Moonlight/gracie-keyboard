@@ -25,7 +25,6 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import org.futo.inputmethod.latin.common.Constants;
-import org.futo.inputmethod.latin.common.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -126,11 +125,6 @@ public class ContactsManager {
     public ContactsManager(final Context context) {
         mContext = context;
         mObserver = new ContactsContentObserver(this /* ContactsManager */, context);
-    }
-
-    // TODO: This was synchronized in previous version. Why?
-    public void registerForUpdates(final ContactsChangedListener listener) {
-        mObserver.registerObserver(listener);
     }
 
     public int getContactCountAtLastRebuild() {

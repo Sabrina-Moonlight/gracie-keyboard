@@ -60,9 +60,7 @@ import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.CoordinateUtils;
 import org.futo.inputmethod.latin.uix.theme.KeyDrawingConfiguration;
 import org.futo.inputmethod.latin.utils.LanguageOnSpacebarUtils;
-import org.futo.inputmethod.latin.utils.SubtypeLocaleUtils;
 import org.futo.inputmethod.latin.utils.TypefaceUtils;
-import org.futo.inputmethod.v2keyboard.LayoutManager;
 
 import java.util.List;
 import java.util.Locale;
@@ -771,10 +769,6 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
     }
 
-    public void updateShortcutKey(final boolean available) {
-        // TODO: Remove
-    }
-
     public void startDisplayLanguageOnSpacebar(final boolean subtypeChanged,
             final int languageOnSpacebarFormatType,
             final boolean hasMultipleEnabledIMEsOrSubtypes) {
@@ -898,7 +892,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             float sign = Math.signum(mLanguageSwipeProgress);
 
             float offs = width * 0.75f;
-            float x = width / 2.0f + Math.clamp((mLanguageSwipeProgress*0.75f + 0.2f * sign) * width / 2.0f, -offs, offs);
+            float x = width / 2.0f + Math.max(-offs, Math.min(offs, (mLanguageSwipeProgress*0.75f + 0.2f * sign) * width / 2.0f));
 
             float x2 = x - offs*sign;
 
@@ -911,7 +905,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
                 canvas.drawText(language, x, baseline - descent, paint);
             }
 
-            float alpha = Math.clamp((Math.abs(mLanguageSwipeProgress) - 1.0f) / 0.15f, 0.0f, 1.0f) * 175 + 80;
+            float alpha = Math.max(0.0f, Math.min(1.0f, (Math.abs(mLanguageSwipeProgress) - 1.0f) / 0.15f)) * 175 + 80;
             paint.setAlpha((int)alpha);
             if(mLanguageSwipeProgress < 0.0f) {
                 canvas.drawText(mSurroundingLanguages.getFirst(), x2, baseline - descent, paint);

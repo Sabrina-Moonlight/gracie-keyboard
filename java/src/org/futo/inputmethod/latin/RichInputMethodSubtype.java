@@ -19,11 +19,9 @@ package org.futo.inputmethod.latin;
 import static org.futo.inputmethod.latin.common.Constants.Subtype.KEYBOARD_MODE;
 
 import android.content.Context;
-import android.os.Build;
 import android.util.Log;
 import android.view.inputmethod.InputMethodSubtype;
 
-import org.futo.inputmethod.compat.BuildCompatUtils;
 import org.futo.inputmethod.compat.InputMethodSubtypeCompatUtils;
 import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.LocaleUtils;
@@ -143,11 +141,6 @@ public class RichInputMethodSubtype {
         return mLocale;
     }
 
-    @Nonnull
-    public Locale getOriginalLocale() {
-        return mOriginalLocale;
-    }
-
     public boolean isRtlSubtype() {
         // The subtype is considered RTL if the language of the main subtype is RTL.
         return LocaleUtils.isRtlLanguage(mLocale);
@@ -191,22 +184,7 @@ public class RichInputMethodSubtype {
                     EXTRA_VALUE_OF_PLACEHOLDER_NO_LANGUAGE_SUBTYPE,
                     false /* isAuxiliary */, false /* overridesImplicitlyEnabledSubtype */,
                     SUBTYPE_ID_OF_PLACEHOLDER_NO_LANGUAGE_SUBTYPE));
-    // Caveat: We probably should remove this when we add an Emoji subtype in {@link R.xml.method}.
-    // Placeholder Emoji subtype. See {@link R.xml.method}.
-    private static final int SUBTYPE_ID_OF_PLACEHOLDER_EMOJI_SUBTYPE = 0xd78b2ed0;
-    private static final String EXTRA_VALUE_OF_PLACEHOLDER_EMOJI_SUBTYPE =
-            "KeyboardLayoutSet=" + SubtypeLocaleUtils.EMOJI
-            + "," + Constants.Subtype.ExtraValue.EMOJI_CAPABLE;
-    @Nonnull
-    private static final RichInputMethodSubtype PLACEHOLDER_EMOJI_SUBTYPE = new RichInputMethodSubtype(
-            InputMethodSubtypeCompatUtils.newInputMethodSubtype(
-                    R.string.subtype_emoji, R.drawable.ic_ime_switcher_dark,
-                    SubtypeLocaleUtils.NO_LANGUAGE, KEYBOARD_MODE,
-                    EXTRA_VALUE_OF_PLACEHOLDER_EMOJI_SUBTYPE,
-                    false /* isAuxiliary */, false /* overridesImplicitlyEnabledSubtype */,
-                    SUBTYPE_ID_OF_PLACEHOLDER_EMOJI_SUBTYPE));
     private static RichInputMethodSubtype sNoLanguageSubtype;
-    private static RichInputMethodSubtype sEmojiSubtype;
 
     @Nonnull
     public static RichInputMethodSubtype getNoLanguageSubtype() {
@@ -222,17 +200,4 @@ public class RichInputMethodSubtype {
         return PLACEHOLDER_NO_LANGUAGE_SUBTYPE;
     }
 
-    @Nonnull
-    public static RichInputMethodSubtype getEmojiSubtype() {
-        RichInputMethodSubtype emojiSubtype = sEmojiSubtype;
-
-        if (emojiSubtype != null) {
-            sEmojiSubtype = emojiSubtype;
-            return emojiSubtype;
-        }
-        Log.w(TAG, "Can't find emoji subtype");
-        Log.w(TAG, "No input method subtype found; returning placeholder subtype: "
-                + PLACEHOLDER_EMOJI_SUBTYPE);
-        return PLACEHOLDER_EMOJI_SUBTYPE;
-    }
 }

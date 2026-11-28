@@ -604,14 +604,6 @@ data class Key(
             }
         }
 
-        private fun needsToUpcase(labelFlags: Int, keyboardElementId: Int): Boolean {
-            if ((labelFlags and KeyConsts.LABEL_FLAGS_PRESERVE_CASE) != 0) return false
-            return when (keyboardElementId) {
-                KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED, KeyboardId.ELEMENT_ALPHABET_AUTOMATIC_SHIFTED, KeyboardId.ELEMENT_ALPHABET_SHIFT_LOCKED, KeyboardId.ELEMENT_ALPHABET_SHIFT_LOCK_SHIFTED -> true
-                else -> false
-            }
-        }
-
         @JvmStatic
         fun buildKeyForMoreKeySpec(
             moreKeySpec: MoreKeySpec,

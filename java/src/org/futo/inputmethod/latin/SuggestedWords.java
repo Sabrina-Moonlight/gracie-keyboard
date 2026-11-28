@@ -25,7 +25,6 @@ import org.futo.inputmethod.latin.define.DebugFlags;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -115,27 +114,6 @@ public class SuggestedWords {
     }
 
     /**
-     * Get suggested word to show as suggestions to UI.
-     *
-     * @param shouldShowLxxSuggestionUi true if showing suggestion UI introduced in LXX and later.
-     * @return the count of suggested word to show as suggestions to UI.
-     */
-    public int getWordCountToShow(final boolean shouldShowLxxSuggestionUi) {
-        if (isPrediction() || !shouldShowLxxSuggestionUi) {
-            return size();
-        }
-        return size() - /* typed word */ 1;
-    }
-
-    /**
-     * Get {@link SuggestedWordInfo} object for the typed word.
-     * @return The {@link SuggestedWordInfo} object for the typed word.
-     */
-    public SuggestedWordInfo getTypedWordInfo() {
-        return mTypedWordInfo;
-    }
-
-    /**
      * Get suggested word at <code>index</code>.
      * @param index The index of the suggested word.
      * @return The suggested word.
@@ -207,43 +185,9 @@ public class SuggestedWords {
                 + " words=" + Arrays.toString(mSuggestedWordInfoList.toArray());
     }
 
-    public static ArrayList<SuggestedWordInfo> getFromApplicationSpecifiedCompletions(
-            final CompletionInfo[] infos) {
-        final ArrayList<SuggestedWordInfo> result = new ArrayList<>();
-        for (final CompletionInfo info : infos) {
-            if (null == info || null == info.getText()) {
-                continue;
-            }
-            result.add(new SuggestedWordInfo(info));
-        }
-        return result;
-    }
-
     @Nonnull
     public static final SuggestedWords getEmptyInstance() {
         return SuggestedWords.EMPTY;
-    }
-
-    // Should get rid of the first one (what the user typed previously) from suggestions
-    // and replace it with what the user currently typed.
-    public static ArrayList<SuggestedWordInfo> getTypedWordAndPreviousSuggestions(
-            @Nonnull final SuggestedWordInfo typedWordInfo,
-            @Nonnull final SuggestedWords previousSuggestions) {
-        final ArrayList<SuggestedWordInfo> suggestionsList = new ArrayList<>();
-        final HashSet<String> alreadySeen = new HashSet<>();
-        suggestionsList.add(typedWordInfo);
-        alreadySeen.add(typedWordInfo.mWord);
-        final int previousSize = previousSuggestions.size();
-        for (int index = 1; index < previousSize; index++) {
-            final SuggestedWordInfo prevWordInfo = previousSuggestions.getInfo(index);
-            final String prevWord = prevWordInfo.mWord;
-            // Filter out duplicate suggestions.
-            if (!alreadySeen.contains(prevWord)) {
-                suggestionsList.add(prevWordInfo);
-                alreadySeen.add(prevWord);
-            }
-        }
-        return suggestionsList;
     }
 
     public SuggestedWordInfo getAutoCorrectCandidate() {
@@ -386,10 +330,6 @@ public class SuggestedWords {
             mCandidateDescription = null;
         }
 
-        public boolean isEligibleForAutoCommit() {
-            return (isKindOf(KIND_CORRECTION) && NOT_AN_INDEX != mIndexOfTouchPointOfSecondWord);
-        }
-
         public int getKind() {
             return (mKindAndFlags & KIND_MASK_KIND);
         }
@@ -429,11 +369,6 @@ public class SuggestedWords {
 
         public boolean isImportantToKeep() {
             return mKindAndFlags == KIND_EMOJI_SUGGESTION;
-        }
-
-        @Deprecated
-        public Dictionary getSourceDictionary() {
-            return mSourceDict;
         }
 
         public int codePointAt(int i) {

@@ -20,9 +20,7 @@ import android.content.Context;
 import android.util.Log;
 
 import org.futo.inputmethod.latin.uix.ResourceHelper;
-import org.futo.inputmethod.latin.utils.Dictionaries;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.Locale;
@@ -91,25 +89,4 @@ public final class DictionaryFactory {
         }
     }
 
-    /**
-     * Initializes a read-only binary dictionary from a raw resource file
-     * @param context application context for reading resources
-     * @param locale the locale to use for the resource
-     * @return an initialized instance of ReadOnlyBinaryDictionary
-     */
-    private static ReadOnlyBinaryDictionary createReadOnlyBinaryDictionary(final Context context,
-            final Locale locale) {
-        AssetFileAddress afa = Dictionaries.INSTANCE.getDictionaryIfExists(context, locale, Dictionaries.DictionaryKind.BinaryDictionary);
-        if (afa == null) return null;
-
-        final String sourceDir = afa.mFilename;
-        final File packagePath = new File(sourceDir);
-
-        if (!packagePath.isFile()) {
-            Log.e(TAG, "sourceDir is not a file: " + sourceDir);
-            return null;
-        }
-        return new ReadOnlyBinaryDictionary(sourceDir, afa.mOffset, afa.mLength,
-                false /* useFullEditDistance */, locale, Dictionary.TYPE_MAIN);
-    }
 }

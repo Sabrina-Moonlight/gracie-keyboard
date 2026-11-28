@@ -36,9 +36,7 @@ import org.futo.inputmethod.engine.InputMethodConnectionProvider;
 import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.UnicodeSurrogate;
 import org.futo.inputmethod.latin.common.StringUtils;
-import org.futo.inputmethod.latin.inputlogic.InputLogic;
 import org.futo.inputmethod.latin.inputlogic.PrivateCommandPerformer;
-import org.futo.inputmethod.latin.settings.Settings;
 import org.futo.inputmethod.latin.settings.SettingsValues;
 import org.futo.inputmethod.latin.settings.SpacingAndPunctuations;
 import org.futo.inputmethod.latin.utils.CapsModeUtils;
@@ -380,10 +378,6 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     @Nullable
     public CharSequence getSelectedText(final int flags) {
         return isConnected() ?  mIC.getSelectedText(flags) : null;
-    }
-
-    public boolean canDeleteCharacters() {
-        return mExpectedSelStart > 0;
     }
 
     /**
@@ -1210,19 +1204,11 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return mExpectedSelEnd;
     }
 
-    public int getExtractedSelectionEnd() {
-        if(!isConnected()) return -1;
-        return InputConnectionUtil.INSTANCE.extractSelection(mIC, 0).getSecond();
-    }
     /**
      * @return whether there is a selection currently active.
      */
     public boolean hasSelection() {
         return mExpectedSelEnd != mExpectedSelStart;
-    }
-
-    public boolean isCursorPositionKnown() {
-        return INVALID_CURSOR_POSITION != mExpectedSelStart;
     }
 
     /**
@@ -1381,10 +1367,6 @@ public final class RichInputConnection implements PrivateCommandPerformer {
 
     public StringBuilder getComposingTextForDebug() {
         return mComposingText;
-    }
-
-    public StringBuilder getCommittedTextBeforeComposingTextForDebug() {
-        return mCommittedTextBeforeComposingText;
     }
 
     public void send() {

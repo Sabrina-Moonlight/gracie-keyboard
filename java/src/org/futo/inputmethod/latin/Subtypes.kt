@@ -214,10 +214,6 @@ object Subtypes {
         return getLocaleDisplayName(locale, locale)
     }
 
-    fun getNameForLocale(locale: String): String {
-        return getName(InputMethodSubtypeBuilder().setSubtypeLocale(locale).build())
-    }
-
     fun getLocale(locale: String): Locale {
         return localeFromString(locale).stripExtensionsIfNeeded()
     }

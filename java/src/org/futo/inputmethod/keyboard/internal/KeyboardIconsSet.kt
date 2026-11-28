@@ -31,7 +31,6 @@ class KeyboardIconsSet {
     }
 
     companion object {
-        private val TAG: String = KeyboardIconsSet::class.java.simpleName
 
         const val PREFIX_ICON: String = "!icon/"
         const val ICON_UNDEFINED: String = ""

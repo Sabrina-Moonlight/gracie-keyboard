@@ -17,8 +17,6 @@
 package org.futo.inputmethod.latin;
 
 import static org.futo.inputmethod.latin.common.Constants.ImeOption.NO_FLOATING_GESTURE_PREVIEW;
-import static org.futo.inputmethod.latin.common.Constants.ImeOption.NO_MICROPHONE;
-import static org.futo.inputmethod.latin.common.Constants.ImeOption.NO_MICROPHONE_COMPAT;
 
 import android.text.InputType;
 import android.util.Log;
@@ -29,8 +27,6 @@ import androidx.annotation.Nullable;
 import org.futo.inputmethod.latin.common.StringUtils;
 import org.futo.inputmethod.latin.utils.InputTypeUtils;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -207,15 +203,6 @@ public final class InputAttributes {
         return editorInfo.inputType == mInputType;
     }
 
-    private boolean hasNoMicrophoneKeyOption() {
-        @SuppressWarnings("deprecation")
-        final boolean deprecatedNoMicrophone = InputAttributes.inPrivateImeOptions(
-                null, NO_MICROPHONE_COMPAT, mEditorInfo);
-        final boolean noMicrophone = InputAttributes.inPrivateImeOptions(
-                mPackageNameForPrivateImeOptions, NO_MICROPHONE, mEditorInfo);
-        return noMicrophone || deprecatedNoMicrophone;
-    }
-
     private static Map<String, String> parsePrivateImeOptions(final EditorInfo editorInfo) {
         final String privateOptions = editorInfo.privateImeOptions;
         final Map<String, String> result = new HashMap<>();
@@ -228,46 +215,6 @@ public final class InputAttributes {
             result.put(kv[0], kv[1]);
         }
         return result;
-    }
-
-    @SuppressWarnings("unused")
-    private void dumpFlags(final int inputType) {
-        final int inputClass = inputType & InputType.TYPE_MASK_CLASS;
-        final String inputClassString = toInputClassString(inputClass);
-        final String variationString = toVariationString(
-                inputClass, inputType & InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        final String flagsString = toFlagsString(inputType & InputType.TYPE_MASK_FLAGS);
-        Log.i(TAG, "Input class: " + inputClassString);
-        Log.i(TAG, "Variation: " + variationString);
-        Log.i(TAG, "Flags: " + flagsString);
-    }
-
-    private static String toInputClassString(final int inputClass) {
-        switch (inputClass) {
-        case InputType.TYPE_CLASS_TEXT:
-            return "TYPE_CLASS_TEXT";
-        case InputType.TYPE_CLASS_PHONE:
-            return "TYPE_CLASS_PHONE";
-        case InputType.TYPE_CLASS_NUMBER:
-            return "TYPE_CLASS_NUMBER";
-        case InputType.TYPE_CLASS_DATETIME:
-            return "TYPE_CLASS_DATETIME";
-        default:
-            return String.format("unknownInputClass<0x%08x>", inputClass);
-        }
-    }
-
-    private static String toVariationString(final int inputClass, final int variation) {
-        switch (inputClass) {
-        case InputType.TYPE_CLASS_TEXT:
-            return toTextVariationString(variation);
-        case InputType.TYPE_CLASS_NUMBER:
-            return toNumberVariationString(variation);
-        case InputType.TYPE_CLASS_DATETIME:
-            return toDatetimeVariationString(variation);
-        default:
-            return "";
-        }
     }
 
     private static String toTextVariationString(final int variation) {
@@ -329,27 +276,6 @@ public final class InputAttributes {
         default:
             return String.format("unknownVariation<0x%08x>", variation);
         }
-    }
-
-    private static String toFlagsString(final int flags) {
-        final ArrayList<String> flagsArray = new ArrayList<>();
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
-            flagsArray.add("TYPE_TEXT_FLAG_NO_SUGGESTIONS");
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_MULTI_LINE))
-            flagsArray.add("TYPE_TEXT_FLAG_MULTI_LINE");
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE))
-            flagsArray.add("TYPE_TEXT_FLAG_IME_MULTI_LINE");
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_CAP_WORDS))
-            flagsArray.add("TYPE_TEXT_FLAG_CAP_WORDS");
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
-            flagsArray.add("TYPE_TEXT_FLAG_CAP_SENTENCES");
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS))
-            flagsArray.add("TYPE_TEXT_FLAG_CAP_CHARACTERS");
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_AUTO_CORRECT))
-            flagsArray.add("TYPE_TEXT_FLAG_AUTO_CORRECT");
-        if (0 != (flags & InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE))
-            flagsArray.add("TYPE_TEXT_FLAG_AUTO_COMPLETE");
-        return flagsArray.isEmpty() ? "" : Arrays.toString(flagsArray.toArray());
     }
 
     // Pretty print

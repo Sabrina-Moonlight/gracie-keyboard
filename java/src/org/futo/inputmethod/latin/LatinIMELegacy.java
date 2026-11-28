@@ -21,9 +21,6 @@ import static org.futo.inputmethod.latin.common.Constants.ImeOption.NO_MICROPHON
 import static org.futo.inputmethod.latin.common.Constants.ImeOption.NO_MICROPHONE_COMPAT;
 
 import android.Manifest.permission;
-import android.app.Activity;
-import android.app.ActivityOptions;
-import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -33,7 +30,6 @@ import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Debug;
-import android.os.IBinder;
 import android.text.InputType;
 import android.util.Log;
 import android.util.PrintWriterPrinter;
@@ -955,24 +951,6 @@ public class LatinIMELegacy implements KeyboardActionListener,
         }
     };
 
-    /**
-     * Starts {@link Activity} on the same display where the IME is shown.
-     *
-     * @param intent {@link Intent} to be used to start {@link Activity}.
-     */
-    private void startActivityOnTheSameDisplay(Intent intent) {
-        // Note that WindowManager#getDefaultDisplay() returns the display ID associated with the
-        // Context from which the WindowManager instance was obtained. Therefore the following code
-        // returns the display ID for the window where the IME is shown.
-        final int currentDisplayId = ((WindowManager) mInputMethodService.getSystemService(Context.WINDOW_SERVICE))
-                .getDefaultDisplay().getDisplayId();
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            mInputMethodService.startActivity(intent,
-                    ActivityOptions.makeBasic().setLaunchDisplayId(currentDisplayId).toBundle());
-        }
-    }
-
     @UsedForTesting
     SuggestedWords getSuggestedWordsForTest() {
         // You may not use this method for anything else than debug
@@ -1015,14 +993,6 @@ public class LatinIMELegacy implements KeyboardActionListener,
         //mDictionaryFacilitator.dumpDictionaryForDebug(dictName);
     }
 
-    public void debugDumpStateAndCrashWithException(final String context) {
-        final SettingsValues settingsValues = mSettings.getCurrent();
-        final StringBuilder s = new StringBuilder(settingsValues.toString());
-        s.append("\nAttributes : ").append(settingsValues.mInputAttributes)
-                .append("\nContext : ").append(context);
-        throw new RuntimeException(s.toString());
-    }
-
     protected void dump(final FileDescriptor fd, final PrintWriter fout, final String[] args) {
         final Printer p = new PrintWriterPrinter(fout);
         p.println("LatinIME state :");
@@ -1037,24 +1007,8 @@ public class LatinIMELegacy implements KeyboardActionListener,
         // TODO: Dump all settings values
     }
 
-    public boolean shouldSwitchToOtherInputMethods() {
-        // TODO: Revisit here to reorganize the settings. Probably we can/should use different
-        // strategy once the implementation of
-        // {@link InputMethodManager#shouldOfferSwitchingToNextInputMethod} is defined well.
-        final boolean fallbackValue = mSettings.getCurrent().mIncludesOtherImesInLanguageSwitchList;
-        final IBinder token = mInputMethodService.getWindow().getWindow().getAttributes().token;
-        if (token == null) {
-            return fallbackValue;
-        }
-        return mRichImm.shouldOfferSwitchingToNextInputMethod(token, fallbackValue);
-    }
-
     private void setNavigationBarVisibility(final boolean visible) {
         getLatinIME().updateNavigationBarVisibility(visible);
-    }
-
-    public InputMethodService getInputMethodService() {
-        return mInputMethodService;
     }
 
     public LatinIME getLatinIME() {

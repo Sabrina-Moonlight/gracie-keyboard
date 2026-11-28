@@ -17,7 +17,6 @@
 package org.futo.inputmethod.keyboard;
 
 import android.content.Context;
-import android.content.res.Resources;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
@@ -32,7 +31,6 @@ import org.futo.inputmethod.engine.StateHint;
 import org.futo.inputmethod.event.Event;
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutElement;
 import org.futo.inputmethod.keyboard.internal.KeyboardState;
-import org.futo.inputmethod.keyboard.internal.KeyboardTextsSet;
 import org.futo.inputmethod.keyboard.internal.SwitchActions;
 import org.futo.inputmethod.latin.InputView;
 import org.futo.inputmethod.latin.LatinIME;
@@ -75,8 +73,6 @@ public final class KeyboardSwitcher implements SwitchActions {
 
     private KeyboardLayoutSetV2 mKeyboardLayoutSet;
     private StateHint mStateHint;
-    // TODO: The following {@link KeyboardTextsSet} should be in {@link KeyboardLayoutSet}.
-    private final KeyboardTextsSet mKeyboardTextsSet = new KeyboardTextsSet();
 
     private KeyboardTheme mKeyboardTheme;
     private Context mThemeContext;
@@ -133,8 +129,6 @@ public final class KeyboardSwitcher implements SwitchActions {
     public void loadKeyboard(final EditorInfo editorInfo, final SettingsValues settingsValues,
             final int currentAutoCapsState) {
 
-        final Resources res = mThemeContext.getResources();
-
         final RichInputMethodSubtype subtype = mRichImm.getCurrentSubtype();
 
         String layoutSetName = subtype.getKeyboardLayoutSetName();
@@ -184,7 +178,6 @@ public final class KeyboardSwitcher implements SwitchActions {
             );
 
             mLatinIMELegacy.setLayout(mKeyboardLayoutSet);
-            mKeyboardTextsSet.setLocale(mRichImm.getCurrentSubtypeLocale(), mThemeContext);
         } catch (Exception e) {
             Log.e(TAG, "loading keyboard failed: ", e);
         }
@@ -244,7 +237,6 @@ public final class KeyboardSwitcher implements SwitchActions {
                 currentSettingsValues.mKeyPreviewDismissEndXScale,
                 currentSettingsValues.mKeyPreviewDismissEndYScale,
                 currentSettingsValues.mKeyPreviewDismissDuration);
-        keyboardView.updateShortcutKey(mRichImm.isShortcutImeReady());
         final boolean subtypeChanged = (oldKeyboard == null)
                 || !newKeyboard.mId.mLocale.equals(oldKeyboard.mId.mLocale)
                 || !newKeyboard.mId.mKeyboardLayoutSetName.equals(oldKeyboard.mId.mKeyboardLayoutSetName);
@@ -294,7 +286,6 @@ public final class KeyboardSwitcher implements SwitchActions {
                 ? View.GONE : View.VISIBLE;
         mKeyboardView.setVisibility(visibility);
         // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
-        // @see #getVisibleKeyboardView() and
         // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
         mMainKeyboardFrame.setVisibility(visibility);
     }
@@ -328,7 +319,6 @@ public final class KeyboardSwitcher implements SwitchActions {
                 && (mKeyboardLayoutSet == null
                 || mKeyboardView == null
                 || !mKeyboardView.isShown());
-        KeyboardSwitchState state;
         if (hidden) {
             return KeyboardSwitchState.HIDDEN;
         } else if (isShowingEmojiPalettes()) {
@@ -370,10 +360,6 @@ public final class KeyboardSwitcher implements SwitchActions {
     public boolean isShowingMoreKeysPanel() {
         if(mKeyboardView == null) return false;
         return mKeyboardView.isShowingMoreKeysPanel();
-    }
-
-    public View getVisibleKeyboardView() {
-        return mKeyboardView;
     }
 
     public MainKeyboardView getMainKeyboardView() {

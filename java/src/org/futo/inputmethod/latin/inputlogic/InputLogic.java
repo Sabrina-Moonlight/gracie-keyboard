@@ -2355,16 +2355,6 @@ public final class InputLogic {
         }
     }
 
-    public int getCurrentRecapitalizeState() {
-        if (!mRecapitalizeStatus.isStarted()
-                || !mRecapitalizeStatus.isSetAt(mConnection.getExpectedSelectionStart(),
-                        mConnection.getExpectedSelectionEnd())) {
-            // Not recapitalizing at the moment
-            return RecapitalizeStatus.NOT_A_RECAPITALIZE_MODE;
-        }
-        return mRecapitalizeStatus.getCurrentMode();
-    }
-
     /**
      * @return the editor info for the current editor
      */
@@ -2392,23 +2382,6 @@ public final class InputLogic {
         }
         return new NgramContext(new NgramContext.WordInfo(
                 mLastComposedWord.mCommittedWord.toString()));
-    }
-
-    /**
-     * Tests the passed word for resumability.
-     *
-     * We can resume suggestions on words whose first code point is a word code point (with some
-     * nuances: check the code for details).
-     *
-     * @param settings the current values of the settings.
-     * @param word the word to evaluate.
-     * @return whether it's fine to resume suggestions on this word.
-     */
-    private static boolean isResumableWord(final SettingsValues settings, final String word) {
-        final int firstCodePoint = word.codePointAt(0);
-        return settings.isWordCodePoint(firstCodePoint)
-                && Constants.CODE_SINGLE_QUOTE != firstCodePoint
-                && Constants.CODE_DASH != firstCodePoint;
     }
 
     private void rememberCommittedEmail() {
@@ -2830,40 +2803,6 @@ public final class InputLogic {
                     + "WordComposer.commitWord()");
             startTimeMillis = System.currentTimeMillis();
         }
-    }
-
-    /**
-     * Retry resetting caches in the rich input connection.
-     *
-     * When the editor can't be accessed we can't reset the caches, so we schedule a retry.
-     * This method handles the retry, and re-schedules a new retry if we still can't access.
-     * We only retry up to 5 times before giving up.
-     *
-     * @param tryResumeSuggestions Whether we should resume suggestions or not.
-     * @param remainingTries How many times we may try again before giving up.
-     * @return whether true if the caches were successfully reset, false otherwise.
-     */
-    public boolean retryResetCachesAndReturnSuccess(final boolean tryResumeSuggestions,
-            final int remainingTries) {
-        final boolean shouldFinishComposition = mConnection.hasSelection()
-                || !mConnection.isCursorPositionKnown();
-        if (!mConnection.resetCachesUponCursorMoveAndReturnSuccess(
-                mConnection.getExpectedSelectionStart(), mConnection.getExpectedSelectionEnd(),
-                shouldFinishComposition)) {
-            if (0 < remainingTries) {
-                // TODO
-                //handler.postResetCaches(tryResumeSuggestions, remainingTries - 1);
-                return false;
-            }
-            // If remainingTries is 0, we should stop waiting for new tries, however we'll still
-            // return true as we need to perform other tasks (for example, loading the keyboard).
-        }
-        mConnection.tryFixLyingCursorPosition();
-        if (tryResumeSuggestions) {
-            // TODO
-            //handler.postResumeSuggestions(true /* shouldDelay */);
-        }
-        return true;
     }
 
     public void getSuggestedWords(final SettingsValues settingsValues,

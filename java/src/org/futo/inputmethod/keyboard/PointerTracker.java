@@ -1206,10 +1206,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mIsTrackingForActionDisabled = true;
     }
 
-    public boolean isInOperation() {
-        return !mIsTrackingForActionDisabled;
-    }
-
     public void onLongPressed() {
         sTimerProxy.cancelLongPressTimersOf(this);
         if (isShowingMoreKeysPanel()) {
