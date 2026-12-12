@@ -138,7 +138,7 @@ fun createInlineSuggestionsRequest(
 
     val displayMetrics = context.resources.displayMetrics
 
-    val maxWidthPx = displayMetrics.widthPixels * 2 / 3
+    val maxWidthPx = displayMetrics.widthPixels
 
     val spec = InlinePresentationSpec.Builder(
         Size(

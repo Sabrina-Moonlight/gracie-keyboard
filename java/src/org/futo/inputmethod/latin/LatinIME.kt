@@ -632,7 +632,8 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         latinIMELegacy.onFinishInputView(finishingInput)
-        uixManager.onInputFinishing()
+        // Al ocultar el teclado el autofill no reenvía sus sugerencias: se conservan hasta salir del campo.
+        uixManager.onInputFinishing(clearInlineSuggestions = false)
         imeManager.onFinishInput()
     }
 
@@ -655,7 +656,7 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
     override fun onWindowHidden() {
         super.onWindowHidden()
         latinIMELegacy.onWindowHidden()
-        uixManager.onInputFinishing()
+        uixManager.onInputFinishing(clearInlineSuggestions = false)
     }
 
     override fun onUpdateSelection(

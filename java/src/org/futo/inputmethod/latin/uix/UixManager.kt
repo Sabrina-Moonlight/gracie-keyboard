@@ -1422,6 +1422,8 @@ class UixManager(private val latinIME: LatinIME) {
         inlineSuggestions.value = response.inlineSuggestions.map {
             latinIME.inflateInlineSuggestion(it)
         }
+        // Si el campo ya tenía texto, no dejar las sugerencias ocultas por un estado viejo
+        inlineStuffHiddenByTyping.value = false
 
         return true
     }
@@ -1569,12 +1571,12 @@ class UixManager(private val latinIME: LatinIME) {
         floatingPreeditEditing.value = false
     }
 
-    fun onInputFinishing() {
+    fun onInputFinishing(clearInlineSuggestions: Boolean = true) {
         closeActionWindow()
         languageSwitcherDialog?.dismiss()
         isShowingActionEditor.value = false
         resizers.hideResizer()
-        inlineSuggestions.value = emptyList()
+        if(clearInlineSuggestions) inlineSuggestions.value = emptyList()
         floatingPreeditText.value = ""
     }
 
