@@ -49,7 +49,16 @@ jobs:
           borrados=0
           pendientes=0
           hubo_zip=0
+          hubo_lista=0
           : > /tmp/informe.md
+
+          # Las listas/planes (.md) que se suben junto a los ZIP no son parte de la app: se ignoran sin dar error.
+          # Cuentan como lista: *lista*.md, PLAN*.md y gracie-*.md (cualquier mayúscula/minúscula).
+          es_lista() {
+            n=$(basename "$1" | tr 'A-Z' 'a-z')
+            case "$n" in *lista*.md|plan*.md|gracie-*.md) return 0;; esac
+            return 1
+          }
 
           # Borra los archivos listados en un DELETE.txt (una ruta por línea; # = comentario)
           borrar_lista() {
@@ -97,6 +106,10 @@ jobs:
             colocados=0
             while IFS= read -r -d '' rel; do
               rel=${rel#./}
+              if es_lista "$rel"; then
+                echo "- \`$rel\` (en \`$zname\`): lista .md, se ignora." >> /tmp/informe.md
+                continue
+              fi
               case "$rel" in ROUTES.txt|DELETE.txt|NOTICE|LICENSE|*.keystore|*.jks|"$INBOX"/*|.git/*|.github/*) continue;; esac
               dest=""
               case "$rel" in
@@ -152,6 +165,12 @@ jobs:
             [ -f "$f" ] || continue
             name=$(basename "$f")
             case "$name" in PLACEHOLDER.md|ROUTES.txt|DELETE.txt|*.zip) continue;; esac
+            if es_lista "$name"; then
+              rm -f "$f"
+              echo "- \`$name\`: lista .md, se ignora y se quita de la bandeja." >> /tmp/informe.md
+              hubo_lista=1
+              continue
+            fi
 
             dest=""
             # 1) Ruta indicada a mano en ROUTES.txt (formato: Nombre.kt = ruta/completa/Nombre.kt)
@@ -190,7 +209,7 @@ jobs:
           if [ "$pendientes" -eq 0 ] && [ -f "$ROUTES" ]; then rm "$ROUTES"; fi
 
           # También se guarda cuando solo se quitó el ZIP ya procesado, para que no se quede en 0-sort-uploads
-          if [ $((movidos+borrados)) -gt 0 ] || [ "$hubo_zip" -eq 1 ]; then
+          if [ $((movidos+borrados)) -gt 0 ] || [ "$hubo_zip" -eq 1 ] || [ "$hubo_lista" -eq 1 ]; then
             # chore = no crea versión (carga de plantilla). fix = crea una pre-versión al compilar.
             if [ "$hubo_zip" -eq 1 ]; then
               MSG="chore: cargar archivos del ZIP subido"
