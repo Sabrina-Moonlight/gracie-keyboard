@@ -185,6 +185,42 @@ public final class Suggest {
         switch (lower) {
             case "adios": fixed = "adi\u00f3s"; break;
             case "ademas": fixed = "adem\u00e1s"; break;
+            case "espanol": fixed = "espa\u00f1ol"; break;
+            case "espanola": fixed = "espa\u00f1ola"; break;
+            case "espanoles": fixed = "espa\u00f1oles"; break;
+            case "manana": fixed = "ma\u00f1ana"; break;
+            case "nino": fixed = "ni\u00f1o"; break;
+            case "nina": fixed = "ni\u00f1a"; break;
+            case "ninos": fixed = "ni\u00f1os"; break;
+            case "ninas": fixed = "ni\u00f1as"; break;
+            case "senor": fixed = "se\u00f1or"; break;
+            case "senora": fixed = "se\u00f1ora"; break;
+            case "pequeno": fixed = "peque\u00f1o"; break;
+            case "pequena": fixed = "peque\u00f1a"; break;
+            case "carino": fixed = "cari\u00f1o"; break;
+            case "extrano": fixed = "extra\u00f1o"; break;
+            case "sueno": fixed = "sue\u00f1o"; break;
+            case "tambien": fixed = "tambi\u00e9n"; break;
+            case "aqui": fixed = "aqu\u00ed"; break;
+            case "alli": fixed = "all\u00ed"; break;
+            case "ahi": fixed = "ah\u00ed"; break;
+            case "asi": fixed = "as\u00ed"; break;
+            case "todavia": fixed = "todav\u00eda"; break;
+            case "quizas": fixed = "quiz\u00e1s"; break;
+            case "jamas": fixed = "jam\u00e1s"; break;
+            case "detras": fixed = "detr\u00e1s"; break;
+            case "atras": fixed = "atr\u00e1s"; break;
+            case "ningun": fixed = "ning\u00fan"; break;
+            case "algun": fixed = "alg\u00fan"; break;
+            case "segun": fixed = "seg\u00fan"; break;
+            case "facil": fixed = "f\u00e1cil"; break;
+            case "dificil": fixed = "dif\u00edcil"; break;
+            case "despues": fixed = "despu\u00e9s"; break;
+            case "dia": fixed = "d\u00eda"; break;
+            case "dias": fixed = "d\u00edas"; break;
+            case "tenes": fixed = "ten\u00e9s"; break;
+            case "queres": fixed = "quer\u00e9s"; break;
+            case "podes": fixed = "pod\u00e9s"; break;
             case "mama":
             case "papa": {
                 // "mi papa" yes, "la papa" (potato) / "el papa" (pope) no.
