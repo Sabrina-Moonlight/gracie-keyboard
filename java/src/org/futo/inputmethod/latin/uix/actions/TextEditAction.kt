@@ -401,7 +401,11 @@ val TextEditAction = Action(
                         manager.performHapticAndAudioFeedback(a, view)
                     },
                     onEvent = { a, b ->
-                        manager.sendKeyEvent(a, b)
+                        if(a == KeyEvent.KEYCODE_V && b == KeyEvent.META_CTRL_ON) {
+                            manager.pasteFromClipboard()
+                        } else {
+                            manager.sendKeyEvent(a, b)
+                        }
                         manager.performHapticAndAudioFeedback(Constants.CODE_TAB, view)
                     },
                     moveCursor = { direction, ctrl, shift ->

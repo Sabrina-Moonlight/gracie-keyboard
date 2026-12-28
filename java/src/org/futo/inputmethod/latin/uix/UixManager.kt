@@ -1,6 +1,7 @@
 package org.futo.inputmethod.latin.uix
 
 import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -513,8 +514,39 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
     }
 
     override fun pasteFromClipboard() {
-        sendKeyEvent(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)
+        // Many fields ignore Ctrl+V, so insert the content the same way the clipboard history does.
+        if(!pasteByInserting()) {
+            sendKeyEvent(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)
+        }
         uixManager.dismissQuickClips()
+    }
+
+    private fun pasteByInserting(): Boolean {
+        // The keyboard's own text fields handle Ctrl+V, and typeText would write to the app instead.
+        if(latinIME.isInputConnectionOverridden) return false
+
+        return try {
+            val clipboard = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = clipboard.primaryClip ?: return false
+            val item = if(clip.itemCount > 0) clip.getItemAt(0) else null
+            val text = item?.text?.toString()
+            val uri = item?.uri
+
+            if(!text.isNullOrEmpty()) {
+                typeText(text)
+                true
+            } else if(uri != null) {
+                val mimeTypes = (0 until clip.description.mimeTypeCount)
+                    .map { clip.description.getMimeType(it) }
+                    .filter { it.startsWith("image/") }
+                mimeTypes.isNotEmpty() && typeUri(uri, mimeTypes, false)
+            } else {
+                false
+            }
+        } catch(e: Exception) {
+            Log.w("UixManager", "Could not paste by inserting the clipboard content", e)
+            false
+        }
     }
 
     override fun getSizingCalculator(): KeyboardSizingCalculator =
