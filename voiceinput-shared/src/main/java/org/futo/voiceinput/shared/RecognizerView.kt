@@ -85,7 +85,7 @@ class RecognizerView(
     private val statusState = mutableStateOf(MagnitudeState.NOT_TALKED_YET)
 
     enum class CurrentView {
-        LoadingCircle, PartialDecodingResult, InnerRecognize, PermissionError, ModelError
+        LoadingCircle, PartialDecodingResult, InnerRecognize, PermissionError, ModelError, MicFailed
     }
 
     private val loadingCircleText = mutableStateOf("")
@@ -126,6 +126,16 @@ class RecognizerView(
             CurrentView.PermissionError -> {
                 Column {
                     RecognizeMicError(openSettings = { recognizer.openPermissionSettings() })
+                }
+            }
+
+            CurrentView.MicFailed -> {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Text(
+                        stringResource(R.string.microphone_failed),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(8.dp), textAlign = TextAlign.Center)
                 }
             }
 
@@ -175,6 +185,11 @@ class RecognizerView(
         override fun modelLoadingFailed() {
             listener.cancelled()
             currentViewState.value = CurrentView.ModelError
+        }
+
+        override fun microphoneFailed() {
+            listener.cancelled()
+            currentViewState.value = CurrentView.MicFailed
         }
 
         override fun partialResult(result: String) {

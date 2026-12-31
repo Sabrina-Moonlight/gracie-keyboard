@@ -165,6 +165,11 @@ public class LanguageModelFacilitator(
         }
     }
 
+    // Only timeouts in a row count: an answer in time starts the count again.
+    fun reportAnswerInTime() {
+        numConsecutiveTimeouts = 0
+    }
+
     private var skipLanguage: String? = null
     private suspend fun runLanguageModel(values: PredictionInputValues): ArrayList<SuggestedWordInfo>? {
         if(transformerDisabled) return null
@@ -597,7 +602,8 @@ public class LanguageModelFacilitator(
         val keyToSearch = committedNgramCtx.trim() + " " + word.trim()
 
         val logToRemove = historyLog.indexOfLast {
-            it.key.startsWith(keyToSearch) || it.key == keyToSearch
+            // Exact match only: forgetting "the" must not remove "theory"
+            it.key == keyToSearch
         }
 
         if(logToRemove == -1) {

@@ -109,9 +109,12 @@ fun BlacklistScreen(navController: NavHostController = rememberNavController()) 
                 Text(stringResource(R.string.prediction_settings_word_blacklist_add))
             })
             IconButton(onClick = {
-                val newSet = blacklistedWords.toMutableSet()
-                newSet.add(newWord)
-                setBlacklistedWords(newSet)
+                val word = newWord.trim()
+                if(word.isNotEmpty()) {
+                    val newSet = blacklistedWords.toMutableSet()
+                    newSet.add(word)
+                    setBlacklistedWords(newSet)
+                }
                 newWord = ""
             }, modifier = Modifier.align(Alignment.CenterVertically)) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.prediction_settings_word_blacklist_add))

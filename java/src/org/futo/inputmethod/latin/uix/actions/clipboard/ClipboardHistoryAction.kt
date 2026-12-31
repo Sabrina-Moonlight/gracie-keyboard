@@ -124,7 +124,10 @@ import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.settings.userSettingToggleDataStore
 import org.futo.inputmethod.latin.uix.theme.Typography
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 val ClipboardHistoryEnabled = SettingsKey(
@@ -509,7 +512,23 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
         loadClipboard()
     }
 
+    // Images still being imported: not in the history yet, so pruning must not delete their files.
+    private val filesBeingImported: MutableSet<String> =
+        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private var imageImportJob: Job? = null
+
+    // Copying, hashing and making the thumbnail can take a while, so it happens off the main thread
+    // to keep the keyboard responsive. The history itself is only changed on the main thread.
     internal fun onImageAdded(mimeTypes: List<String>, uri: Uri, timestamp: Long = System.currentTimeMillis(), keepUri: Boolean = false) {
+        imageImportJob = coroutineScope.launch(context = ClipboardIOContext) {
+            importImage(mimeTypes, uri, timestamp, keepUri)
+        }
+    }
+
+    private suspend fun importImage(mimeTypes: List<String>, uri: Uri, timestamp: Long, keepUri: Boolean) {
+        var tempFile: File? = null
+        var importedName: String? = null
+
         // We may get exceptions here from opening uri, invalid image, etc
         // so let's just ignore them
         try {
@@ -518,26 +537,24 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
                 ?: mimeTypes.firstOrNull { it == "image/webp" }
                 ?: return
 
-            val resolver = context.contentResolver
-            val stream = resolver.openInputStream(uri) ?: return
             val md = MessageDigest.getInstance("MD5")
             val buffer = ByteArray(8 * 1024)
             var totalBytes = 0L
-            var bytesRead: Int
 
-            val tempFile = File(context.cacheDir, "temp_img")
-            tempFile.outputStream().use { out ->
-                while (stream.read(buffer).also { bytesRead = it } != -1) {
-                    totalBytes += bytesRead
-                    if (totalBytes > 10 * 1024 * 1024) {
-                        tempFile.delete()
-                        return
+            val input = context.contentResolver.openInputStream(uri) ?: return
+            input.use { stream ->
+                val temp = File.createTempFile("temp_img", null, context.cacheDir)
+                tempFile = temp
+                temp.outputStream().use { out ->
+                    var bytesRead: Int
+                    while (stream.read(buffer).also { bytesRead = it } != -1) {
+                        totalBytes += bytesRead
+                        if (totalBytes > 10 * 1024 * 1024) return
+                        md.update(buffer, 0, bytesRead)
+                        out.write(buffer, 0, bytesRead)
                     }
-                    md.update(buffer, 0, bytesRead)
-                    out.write(buffer, 0, bytesRead)
                 }
             }
-            stream.close()
 
             val md5Hex = md.digest().joinToString("") { "%02x".format(it) }
             val extension = when (targetMime) {
@@ -549,33 +566,38 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
 
             context.clipboardDir.mkdirs()
             val finalFile = File(context.clipboardDir, "$md5Hex.$extension")
-            if (!finalFile.exists()) {
-                tempFile.renameTo(finalFile)
-                ClipboardUtil.generateThumbnail(finalFile)
-            } else {
-                tempFile.delete()
+            importedName = finalFile.name
+            filesBeingImported.add(finalFile.name)
+            if (!finalFile.exists() && tempFile?.renameTo(finalFile) != true) return
+            ClipboardUtil.generateThumbnail(finalFile)
+
+            withContext(Dispatchers.Main) {
+                val isAlreadyPinned = clipboardHistory.firstOrNull {
+                    it.backingFile == finalFile.name && it.pinned
+                }?.pinned == true
+
+                clipboardHistory.removeAll { it.backingFile == finalFile.name }
+
+                val newEntry = ClipboardEntry(
+                    timestamp = timestamp,
+                    pinned = isAlreadyPinned,
+                    text = null,
+                    uri = if(keepUri) uri else null,
+                    backingFile = finalFile.name,
+                    sizeMb = totalBytes / (1024f * 1024f),
+                    mimeTypes = listOf(targetMime)
+                )
+                clipboardHistory.add(newEntry)
+
+                saveClipboard()
             }
-
-            val isAlreadyPinned = clipboardHistory.firstOrNull {
-                it.backingFile == finalFile.name && it.pinned
-            }?.pinned == true
-
-            clipboardHistory.removeAll { it.backingFile == finalFile.name }
-
-            val newEntry = ClipboardEntry(
-                timestamp = timestamp,
-                pinned = isAlreadyPinned,
-                text = null,
-                uri = if(keepUri) uri else null,
-                backingFile = finalFile.name,
-                sizeMb = totalBytes / (1024f * 1024f),
-                mimeTypes = listOf(targetMime)
-            )
-            clipboardHistory.add(newEntry)
-        }catch(e: Exception) {
+        } catch(e: CancellationException) {
+            throw e
+        } catch(e: Exception) {
             throwIfDebug(e)
         } finally {
-            saveClipboard()
+            tempFile?.delete()
+            importedName?.let { filesBeingImported.remove(it) }
         }
     }
 
@@ -730,9 +752,11 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
 
         removalItems.forEach { clipboardHistory.remove(it) }
 
+        // Until the history has loaded, the list doesn't say which files are still in use.
+        if(!clipboardLoaded) return@withContext
+
         // Remove unreferenced files
-        val stillReferenced = clipboardHistory
-            .mapNotNull { it.backingFile }
+        val stillReferenced = (clipboardHistory.mapNotNull { it.backingFile } + filesBeingImported.toList())
             .flatMap { listOf(it, ClipboardUtil.thumbnailForName(it)) }
             .toHashSet()
 
@@ -774,9 +798,11 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
         return coroutineScope.launch(context = ClipboardIOContext) {
             try {
                 val list = withContext(Dispatchers.Main) { clipboardHistory.toList() }
-                val json = Json.encodeToString(list).toByteArray()
-
+                // Several changes in a row queue several saves: only the first one has work to do,
+                // so check before turning the whole history into text.
                 if(list == lastClipboardWritten) return@launch
+
+                val json = Json.encodeToString(list).toByteArray()
 
                 // Once every day only
                 val shouldBackup = (System.currentTimeMillis() - context.getSetting(ClipboardLastBackup)) > 1000L * 60L * 60L * 24L * 1L
@@ -816,7 +842,6 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
                             stream.write(json)
                             stream.flush()
                             atomicClipboardFile.finishWrite(stream)
-                            lastClipboardWritten = list
                         } catch (e: Exception) {
                             atomicClipboardFile.failWrite(stream)
                             throw e
@@ -830,24 +855,30 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
 
                 // Finally validate it can be read
                 if (decodeFile(clipboardFile) != list) {
-                    throw Exception("Saved file data does not match expected data")
+                    throw IOException("Saved file data does not match expected data")
                 }
+                // Only now, so a save that didn't check out is written again on the next try.
+                lastClipboardWritten = list
 
                 clipboardIOFailure.value = false
             } catch (e: Exception) {
                 if(e is CancellationException) return@launch
 
                 clipboardIOFailure.value = true
-                clipboardIOFailureReason = e.toString()
+                clipboardIOFailureReason = describeWithoutContent(e)
                 reportError("saveClipboard", e)
             }
         }
     }
 
     fun deleteClipboard() {
-        listOf(clipboardFile, clipboardFileSwap, clipboardFileBak).forEach {
+        listOf(clipboardFile, clipboardFileSwap, clipboardFileBak, clipboardFileBakLegacy).forEach {
             if(it.exists()) it.delete()
         }
+        // The copied images and their thumbnails are part of the clipboard too.
+        context.clipboardDir.listFiles()?.forEach { it.delete() }
+        ClipboardThumbCache.clear()
+        lastClipboardWritten = null
     }
 
     private fun decodeData(data: ByteArray): List<ClipboardEntry> =
@@ -856,26 +887,25 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
     private fun decodeFile(file: File): List<ClipboardEntry> =
         decodeData(AtomicFile(file).readFully())
 
+    // What was copied (passwords included) must never reach the screen, the log or a bug report.
+    // Parsing errors quote the data they failed on, so only file errors keep their message.
+    private fun describeWithoutContent(e: Exception): String =
+        if(e is IOException) e.toString() else e.javaClass.simpleName
+
+    private fun describeFile(file: File): String =
+        if(file.exists()) { "${file.length()} bytes" } else { "does not exist" }
+
     private fun reportError(during: String, e: Exception) {
         BugViewerState.pushBug(BugInfo("ClipboardHistoryManager", """
 Clipboard IO error during $during
 
-Cause: ${e.message}
+Cause: ${describeWithoutContent(e)}
 
 Stack trace: ${e.stackTrace.map { it.toString() }}
 
---- main data start --- snip ---
-${if(clipboardFile.exists()) { clipboardFile.readText() } else { "File does not exist" }}
---- main data end --- snip ---
-
-
---- bak data start --- snip ---
-${if(clipboardFileBak.exists()) { clipboardFileBak.readText() } else { "File does not exist" }}
---- bak data end --- snip ---
-
---- swap data start --- snip ---
-${if(clipboardFileSwap.exists()) { clipboardFileSwap.readText() } else { "File does not exist" }}
---- swap data end --- snip ---
+Main file: ${describeFile(clipboardFile)}
+Backup file: ${describeFile(clipboardFileBak)}
+Swap file: ${describeFile(clipboardFileSwap)}
 """))
     }
 
@@ -894,10 +924,13 @@ ${if(clipboardFileSwap.exists()) { clipboardFileSwap.readText() } else { "File d
         }
 
         try {
+            // The old-style backup must be renamed before looking for the files.
+            if(clipboardSetting != false) migrateLegacyClipboardBak()
+
             if(clipboardSetting == false) {
                 deleteClipboard()
-            } else if (clipboardFile.exists()) {
-                migrateLegacyClipboardBak()
+            } else if (clipboardFile.exists() || clipboardFileBak.exists()) {
+                // With only the backup left, reading the main file fails and the backup is used.
                 val data = synchronized(atomicClipboardFile) {
                     try {
                         decodeFile(clipboardFile)
@@ -911,19 +944,24 @@ ${if(clipboardFileSwap.exists()) { clipboardFileSwap.readText() } else { "File d
                     }
                 }
 
-                clipboardHistory.clear()
-                clipboardHistory.addAll(data)
+                // The list is shown on screen: only change it on the main thread.
+                withContext(Dispatchers.Main) {
+                    clipboardHistory.clear()
+                    clipboardHistory.addAll(data)
+                    clipboardLoaded = true
+                }
                 pruneOldItems()
             } else {
-                clipboardHistory.add(DefaultClipboardEntry)
+                withContext(Dispatchers.Main) {
+                    clipboardHistory.add(DefaultClipboardEntry)
+                }
             }
 
             clipboardLoaded = true
             clipboardIOFailureReason = ""
             clipboardIOFailure.value = false
         } catch (e: Exception) {
-            e.printStackTrace()
-            clipboardIOFailureReason = "Exception: ${e.message}"
+            clipboardIOFailureReason = "Exception: ${describeWithoutContent(e)}"
             clipboardIOFailure.value = true
 
             reportError("loadClipboard", e)
@@ -982,6 +1020,7 @@ ${if(clipboardFileSwap.exists()) { clipboardFileSwap.readText() } else { "File d
     }
 
     override suspend fun cleanUp() {
+        imageImportJob?.join()
         saveClipboard()?.join()
     }
 

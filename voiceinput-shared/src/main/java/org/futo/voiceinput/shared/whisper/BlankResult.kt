@@ -23,5 +23,6 @@ private val EMPTY_RESULTS = createBlankResultPermutations(
 )
 
 fun isBlankResult(result: String): Boolean {
-    return EMPTY_RESULTS.contains(result)
+    // The list is lowercase, but the model writes things like "[BLANK_AUDIO]" or "You"
+    return EMPTY_RESULTS.contains(result.lowercase())
 }

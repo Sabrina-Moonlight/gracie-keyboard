@@ -14,7 +14,10 @@ import org.futo.inputmethod.latin.uix.settings.shouldBlockWord
 import java.util.Locale
 
 class SuggestionBlacklist(val settings: Settings, val context: Context, val lifecycleScope: LifecycleCoroutineScope) {
-    private var userBlacklistedWords: Set<String> = setOf()
+    // A blocked word stays blocked however it is capitalized ("hola", "Hola", "HOLA"). Short
+    // all-caps entries such as "UE" only block that exact form, not the ordinary word.
+    private var blockedExact: Set<String> = setOf()
+    private var blockedAnyCase: Set<String> = setOf()
 
     private val mode get() = BadWordMode(
         language = settings.current.mLocale.language.lowercase(),
@@ -25,7 +28,12 @@ class SuggestionBlacklist(val settings: Settings, val context: Context, val life
     fun init() {
         lifecycleScope.launch {
             context.getSettingFlow(SUGGESTION_BLACKLIST).collect { value ->
-                userBlacklistedWords = value
+                val (acronyms, words) = value
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .partition { word -> word.length in 2..3 && word.all { it.isUpperCase() } }
+                blockedExact = acronyms.toSet()
+                blockedAnyCase = words.map { it.lowercase() }.toSet()
             }
         }
     }
@@ -48,7 +56,7 @@ class SuggestionBlacklist(val settings: Settings, val context: Context, val life
     }
 
     fun isWordOk(word: String): Boolean {
-        if(word in userBlacklistedWords) return false
+        if(word in blockedExact || word.lowercase() in blockedAnyCase) return false
         if(shouldBlockWord(mode, word)) return false
         return true
     }

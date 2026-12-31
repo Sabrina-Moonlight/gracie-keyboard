@@ -64,7 +64,8 @@ object ModelOutputSanitizer {
         if (trimmed.isEmpty()) return ""
 
         // Capitalization - whisper always capitalizes first character
-        val beforeTrimmed = before.trimEnd()
+        // Spanish opening marks say nothing about capitals: look at what comes before them
+        val beforeTrimmed = before.trimEnd { it.isWhitespace() || it == '¿' || it == '¡' }
         val isAcronym = trimmed.length >= 2 &&
                 trimmed[0].isUpperCase() &&
                 trimmed[1].isUpperCase()
@@ -77,6 +78,8 @@ object ModelOutputSanitizer {
         // Leading and trailing spaces
         val needsLeadingSpace = before.isNotEmpty() && !before.endsWithWhitespaceOrNewline() &&
                 !before.last().isOpeningBracket() &&
+                before.last() != '¿' &&
+                before.last() != '¡' &&
                 before.last() != '—' &&
                 before.last() != '"' &&
                 before.last() != '*'

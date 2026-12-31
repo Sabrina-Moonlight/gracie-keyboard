@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="microphone_failed">No se pudo usar el micrófono. Puede que otra app lo esté usando. Cierra esto y vuelve a intentarlo.</string>
+</resources>

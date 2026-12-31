@@ -1252,6 +1252,10 @@ public final class InputLogic {
                 && settingsValues.mSpacingAndPunctuations.isClusteringSymbol(
                         mConnection.getCodePointBeforeCursor())) {
             needsPrecedingSpace = false;
+        } else if (Constants.CODE_INVERTED_QUESTION_MARK == codePoint
+                || Constants.CODE_INVERTED_EXCLAMATION_MARK == codePoint) {
+            // Spanish opening marks never stick to the previous word
+            needsPrecedingSpace = mConnection.cursorNotPrecededByWhitespace();
         } else {
             needsPrecedingSpace = settingsValues.isUsuallyPrecededBySpace(codePoint);
         }
@@ -2228,6 +2232,7 @@ public final class InputLogic {
             }
         }
         mConnection.deleteTextBeforeCursor(deleteLength);
+        Suggest.rememberRejectedCorrection(originallyTypedWordString);
         if (!TextUtils.isEmpty(committedWord)) {
             unlearnWord(committedWordString, inputTransaction.mSettingsValues,
                     Constants.EVENT_REVERT);

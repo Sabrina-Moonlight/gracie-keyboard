@@ -1,0 +1,54 @@
+# palabra anterior | lo escrito | lo esperado   (anterior puede ir vacío: -)
+# Tildes y ñ
+-|adios|adiós
+-|tambien|también
+-|manana|mañana
+-|sueno|sueño
+-|jamas|jamás
+tres|anos|años
+el|ano|año
+el|numero|número
+la|musica|música
+en|ingles|inglés
+la|ultima|última
+las|paginas|páginas
+el|ejercito|ejército
+-|cafe|café
+-|cancion|canción
+-|corazon|corazón
+-|telefono|teléfono
+mi|mama|mamá
+la|mama|mama
+ayer|llegue|llegué
+ya|termine|terminé
+yo|ejercito|ejercito
+yo|termino|termino
+-|numero|numero
+# Respetar lo que se escribe
+-|vos|vos
+-|tenés|tenés
+-|andá|andá
+-|hacelo|hacelo
+-|decime|decime
+-|boludo|boludo
+-|wacho|wacho
+-|posta|posta
+-|finde|finde
+-|porfa|porfa
+-|holaaa|holaaa
+-|jajajajaja|jajajajaja
+-|mandame|mandame
+# Errores de dedo y ortografía
+-|qeu|que
+-|vamso|vamos
+-|grasias|gracias
+-|aora|ahora
+-|ola|hola
+-|tanbien|también
+-|porqe|porque
+-|estoi|estoy
+-|haver|haber
+-|aver|a ver
+-|enserio|en serio
+-|osea|o sea
+-|nose|no sé

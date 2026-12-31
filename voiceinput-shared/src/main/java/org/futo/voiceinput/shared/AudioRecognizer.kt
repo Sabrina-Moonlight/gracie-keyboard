@@ -14,6 +14,8 @@ import android.media.MediaRecorder
 import android.media.MicrophoneDirection
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.lifecycle.LifecycleCoroutineScope
@@ -262,6 +264,20 @@ class AudioRecognizer(
         return recorder
     }
 
+    // The microphone may be unavailable, e.g. if it could not be opened. startRecording()
+    // throws in that case, which would close the keyboard.
+    private fun tryStart(recorder: AudioRecord): Boolean {
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) return false
+
+        return try {
+            recorder.startRecording()
+            true
+        } catch (e: IllegalStateException) {
+            e.printStackTrace()
+            false
+        }
+    }
+
     private suspend fun preloadModels() {
         modelRunner.preload(settings.modelRunConfiguration)
     }
@@ -428,22 +444,33 @@ class AudioRecognizer(
 
             val recorder = createAudioRecorder()
 
-            recorder.startRecording()
-            this.recorder = recorder
+            if (tryStart(recorder)) {
+                this.recorder = recorder
 
-            isRecording = true
+                isRecording = true
 
-            recorderJob = lifecycleScope.launch {
-                withContext(Dispatchers.Default) {
-                    if(useVAD) {
-                        createVad().use { vad ->
-                            recordingJob(recorder, vad)
+                recorderJob = lifecycleScope.launch {
+                    withContext(Dispatchers.Default) {
+                        if(useVAD) {
+                            createVad().use { vad ->
+                                recordingJob(recorder, vad)
+                            }
+                        } else {
+                            recordingJob(recorder, null)
                         }
-                    } else {
-                        recordingJob(recorder, null)
                     }
                 }
+            } else {
+                recorder.release()
+                this.recorder = null
+
+                // Posted so that it runs after the caller's recordingStarted()
+                Handler(Looper.getMainLooper()).post {
+                    reset()
+                    listener.microphoneFailed()
+                }
             }
+            Unit
         }
 
         if(recorderJob != null) {

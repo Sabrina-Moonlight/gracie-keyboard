@@ -176,6 +176,114 @@ public final class Suggest {
             "yo", "ya", "ayer", "anoche", "anteayer", "reci\u00e9n", "recien", "apenas", "luego",
             "despu\u00e9s", "despues", "entonces", "hoy", "ahorita");
 
+    // With these, "-e" is nearly always the past: "ayer llegue" -> "llegu\u00e9".
+    private static final java.util.List<String> SURE_PAST_WORDS = java.util.Arrays.asList(
+            "ayer", "anoche", "anteayer");
+
+    // With the other hint words, these two words back mean "-e" is usually right as typed:
+    // "que yo pase", "cuando ya llegue", "si hoy gane".
+    private static final java.util.List<String> NOT_PAST_WORDS = java.util.Arrays.asList(
+            "que", "cuando", "aunque", "si", "mientras", "como", "donde",
+            "ojal\u00e1", "ojala");
+
+    // Words whose "\u00e9" form is not a past: present of -er/-ir verbs ("ya corre") and
+    // everyday words ("hoy tarde", "despu\u00e9s sobre todo").
+    private static final java.util.List<String> NEVER_PAST_WORDS = java.util.Arrays.asList(
+            "corre", "parte", "escribe", "recibe", "rompe", "vende", "aprende", "responde",
+            "decide", "existe", "ocurre", "permite", "insiste", "sufre", "asume", "comete",
+            "promete", "cumple", "barre", "tarde", "sobre");
+
+    // Spelled without accent or \u00f1 they are in the dictionary (or close), so the native
+    // corrector often leaves them. Pairs: typed, fixed.
+    private static final String[] ACCENT_ALWAYS = {
+            "mas", "m\u00e1s", "anos", "a\u00f1os", "ano", "a\u00f1o", "musica", "m\u00fasica",
+            "linea", "l\u00ednea", "lineas", "l\u00edneas", "sera", "ser\u00e1",
+            "serian", "ser\u00edan", "tenia", "ten\u00eda", "dolar", "d\u00f3lar",
+            "dolares", "d\u00f3lares", "montanas", "monta\u00f1as", "japones", "japon\u00e9s",
+            "petroleo", "petr\u00f3leo", "kilometro", "kil\u00f3metro",
+            "escandalo", "esc\u00e1ndalo", "arqueologia", "arqueolog\u00eda",
+            "autovia", "autov\u00eda", "caserio", "caser\u00edo", "margenes", "m\u00e1rgenes",
+            "ensena", "ense\u00f1a", "enseno", "ense\u00f1\u00f3", "ensenar", "ense\u00f1ar",
+            "cunado", "cu\u00f1ado", "purpura", "p\u00farpura", "neoclasico", "neocl\u00e1sico",
+            "cafe", "caf\u00e9", "cancion", "canci\u00f3n", "corazon", "coraz\u00f3n",
+            "telefono", "tel\u00e9fono"
+    };
+
+    // Common finger and spelling slips, including words written together. None of the typed
+    // forms is a real word worth keeping. Pairs: typed, fixed.
+    private static final String[] TYPO_ALWAYS = {
+            "qeu", "que", "vamso", "vamos", "grasias", "gracias", "graicas", "gracias",
+            "aora", "ahora", "ahroa", "ahora", "tanbien", "tambi\u00e9n",
+            "tambein", "tambi\u00e9n", "porqe", "porque", "porqeu", "porque", "estoi", "estoy",
+            "haver", "haber", "hize", "hice", "llendo", "yendo", "aver", "a ver",
+            "enserio", "en serio", "osea", "o sea", "nose", "no s\u00e9", "porfavor", "por favor",
+            "aveces", "a veces", "talvez", "tal vez", "derrepente", "de repente",
+            "sinembargo", "sin embargo", "poreso", "por eso", "deacuerdo", "de acuerdo",
+            "atravez", "a trav\u00e9s", "atrav\u00e9s", "a trav\u00e9s",
+            "nisiquiera", "ni siquiera", "apartir", "a partir", "envez", "en vez"
+    };
+
+    // These are also verbs or other words ("yo ejercito"), so they need the word before.
+    private static final String[][] ACCENT_AFTER = {
+            // previous words, then typed/fixed pairs
+            {"un del al este ese el mi tu su cada"},
+            {
+            "numero", "n\u00famero", "titulo", "t\u00edtulo", "genero", "g\u00e9nero",
+            "termino", "t\u00e9rmino", "ejercito", "ej\u00e9rcito", "publico", "p\u00fablico",
+            "medico", "m\u00e9dico", "musico", "m\u00fasico", "articulo", "art\u00edculo",
+            "circulo", "c\u00edrculo", "grafico", "gr\u00e1fico", "vinculo", "v\u00ednculo"
+            },
+            // previous words, then typed/fixed pairs
+            {"la una las unas esta esa mi tu su cada"},
+            {
+            "ultima", "\u00faltima", "ultimas", "\u00faltimas", "pagina", "p\u00e1gina",
+            "paginas", "p\u00e1ginas", "maquina", "m\u00e1quina", "maquinas", "m\u00e1quinas"
+            },
+            // previous words, then typed/fixed pairs
+            {"el en de un al del su mi"},
+            {
+            "ingles", "ingl\u00e9s"
+            },
+            // previous words, then typed/fixed pairs
+            {"el al del un por mi tu su este"},
+            {
+            "ultimo", "\u00faltimo"
+            },
+    };
+
+    // The n-th previous word in lower case, without the signs stuck in front of it, so that
+    // "\u00bfmi" or "\u00a1ayer" count as "mi" and "ayer".
+    @Nullable
+    private static String prevWord(@Nullable final NgramContext ngramContext, final int n) {
+        final CharSequence word = ngramContext == null ? null : ngramContext.getNthPrevWord(n);
+        if (word == null) return null;
+        final String w = word.toString();
+        int start = 0;
+        while (start < w.length() && !Character.isLetterOrDigit(w.charAt(start))) start++;
+        return w.substring(start).toLowerCase(Locale.ROOT);
+    }
+
+    @Nullable
+    private static String getListedAccentFix(final String lower,
+            @Nullable final NgramContext ngramContext) {
+        for (int i = 0; i < ACCENT_ALWAYS.length; i += 2) {
+            if (ACCENT_ALWAYS[i].equals(lower)) return ACCENT_ALWAYS[i + 1];
+        }
+        for (int i = 0; i < TYPO_ALWAYS.length; i += 2) {
+            if (TYPO_ALWAYS[i].equals(lower)) return TYPO_ALWAYS[i + 1];
+        }
+        final String p = prevWord(ngramContext, 1);
+        if (p == null) return null;
+        for (int g = 0; g < ACCENT_AFTER.length; g += 2) {
+            if (!java.util.Arrays.asList(ACCENT_AFTER[g][0].split(" ")).contains(p)) continue;
+            final String[] pairs = ACCENT_AFTER[g + 1];
+            for (int i = 0; i < pairs.length; i += 2) {
+                if (pairs[i].equals(lower)) return pairs[i + 1];
+            }
+        }
+        return null;
+    }
+
     private static String getSpanishAccentFix(final Locale locale, final String typed,
             @Nullable final NgramContext ngramContext,
             @Nullable final SuggestionResults suggestionResults) {
@@ -224,19 +332,28 @@ public final class Suggest {
             case "mama":
             case "papa": {
                 // "mi papa" yes, "la papa" (potato) / "el papa" (pope) no.
-                final CharSequence prev = ngramContext == null ? null : ngramContext.getNthPrevWord(1);
-                if (prev == null) return null;
-                final String p = prev.toString().toLowerCase(Locale.ROOT);
+                final String p = prevWord(ngramContext, 1);
+                if (p == null) return null;
                 if (!p.equals("mi") && !p.equals("tu") && !p.equals("su")) return null;
                 fixed = lower.equals("mama") ? "mam\u00e1" : "pap\u00e1";
                 break;
             }
             default: {
+                final String listed = getListedAccentFix(lower, ngramContext);
+                if (listed != null) {
+                    fixed = listed;
+                    break;
+                }
                 // "termine" -> "termin\u00e9" after "yo/ya/ayer..." (only if the dictionary knows it)
                 if (lower.length() < 5 || !lower.endsWith("e") || suggestionResults == null) return null;
-                final CharSequence prev = ngramContext == null ? null : ngramContext.getNthPrevWord(1);
-                if (prev == null || !PAST_HINT_WORDS.contains(prev.toString().toLowerCase(Locale.ROOT))) {
-                    return null;
+                final String hint = prevWord(ngramContext, 1);
+                if (hint == null || NEVER_PAST_WORDS.contains(lower)) return null;
+                if (!PAST_HINT_WORDS.contains(hint)) return null;
+                if (!SURE_PAST_WORDS.contains(hint)) {
+                    final String beforeHint = prevWord(ngramContext, 2);
+                    if (beforeHint != null && NOT_PAST_WORDS.contains(beforeHint)) {
+                        return null;
+                    }
                 }
                 final String candidate = lower.substring(0, lower.length() - 1) + "\u00e9";
                 boolean known = false;
@@ -363,6 +480,13 @@ public final class Suggest {
                 // Spanish: "esperale"/"contale" are verb + "le", don't turn them into "-se"
                 || isLeChangedToSe(typedWordString, suggestionResults.first().mWord)
                 || isInformalSpanishChange(locale, typedWordString, suggestionResults.first().mWord)
+                || isRejectedCorrection(typedWordString)
+                || isDeliberateSpelling(locale, typedWordString)
+                // Unknown word with a capital typed by hand: probably a name
+                || (sourceDictionaryOfRemovedWord == null && isNameChange(locale,
+                        typedWordString, suggestionResults.first().mWord,
+                        wordComposer.wasAutoCapitalized(),
+                        ngramContext == null || ngramContext.isBeginningOfSentenceContext()))
                 || StringUtils.lastPartLooksLikeURL(typedWordString)) {
             hasAutoCorrection = false;
         } else {
@@ -452,6 +576,30 @@ public final class Suggest {
         );
     }
 
+    // Spanish: swiping also gives forms like "musica" or "enserio", because they are in the
+    // dictionary. Puts the fixed word first and keeps the swiped one right after it.
+    private static void addSwipeAccentFix(final Locale locale,
+            final ArrayList<SuggestedWordInfo> suggestions,
+            @Nullable final NgramContext ngramContext, @Nullable final String rejected) {
+        if (locale == null || !"es".equals(locale.getLanguage()) || suggestions.isEmpty()) return;
+        final SuggestedWordInfo top = suggestions.get(0);
+        final String word = top.mWord;
+        if (word.isEmpty() || isRejectedCorrection(word)) return;
+        String fixed = getListedAccentFix(word.toLowerCase(Locale.ROOT), ngramContext);
+        // Two words ("en serio") are left to typing: a swipe is one word.
+        if (fixed == null || fixed.indexOf(' ') >= 0) return;
+        if (word.length() > 1 && word.equals(word.toUpperCase(locale))) {
+            fixed = fixed.toUpperCase(locale);
+        } else if (Character.isUpperCase(word.charAt(0))) {
+            fixed = Character.toUpperCase(fixed.charAt(0)) + fixed.substring(1);
+        }
+        if (fixed.equals(rejected)) return;
+        suggestions.add(0, new SuggestedWordInfo(fixed, "" /* prevWordsContext */, top.mScore,
+                SuggestedWordInfo.KIND_CORRECTION, top.mSourceDict,
+                SuggestedWordInfo.NOT_AN_INDEX /* indexOfTouchPointOfSecondWord */,
+                SuggestedWordInfo.NOT_A_CONFIDENCE /* autoCommitFirstWordConfidence */));
+    }
+
     // Retrieves suggestions for the batch input
     // and calls the callback function with the suggestions.
     private void getSuggestedWordsForBatchInput(final WordComposer wordComposer,
@@ -488,6 +636,8 @@ public final class Suggest {
             Log.i(TAG, "Swipe: Swapping top candidate [ " + rejected.mWord + " ] as it was previously rejected by user");
             suggestionsContainer.add(1, rejected);
         }
+        addSwipeAccentFix(locale, suggestionsContainer, ngramContext,
+                wordComposer.getRejectedBatchModeSuggestion());
         SuggestedWordInfo.removeDups(null /* typedWord */, suggestionsContainer);
 
         // For some reason some suggestions with MIN_VALUE are making their way here.
@@ -575,6 +725,58 @@ public final class Suggest {
             }
         }
         return false;
+    }
+
+    // Informal forms the dictionary lacks, respected as typed.
+    private static final java.util.List<String> KEPT_INFORMAL = java.util.Arrays.asList(
+            "mandame", "fijate", "avisame", "esperame", "tb", "xfa", "xk", "qsy", "grax", "tkm");
+
+    // Spanish: stretched words ("holaaa", "nooo"), laughter ("jajajaja", "jsjsjs") and chat
+    // abbreviations are written that way on purpose.
+    private static boolean isDeliberateSpelling(final Locale locale, final String typed) {
+        if (locale == null || !"es".equals(locale.getLanguage()) || typed == null) return false;
+        final String t = typed.toLowerCase(Locale.ROOT);
+        for (int i = 2; i < t.length(); i++) {
+            if (Character.isLetter(t.charAt(i))
+                    && t.charAt(i) == t.charAt(i - 1) && t.charAt(i) == t.charAt(i - 2)) {
+                return true;
+            }
+        }
+        return t.matches("a?(j[aeiou]){2,}j?|(j[sk]){2,}j?|(ha){3,}h?")
+                || KEPT_INFORMAL.contains(t);
+    }
+
+    // Spanish: an unknown word she capitalized herself in the middle of a sentence is most
+    // likely a name. Only accents, "\u00f1" and case may still be fixed ("Maria").
+    private static boolean isNameChange(final Locale locale, final String typed,
+            final String suggestion, final boolean autoCapitalized,
+            final boolean beginningOfSentence) {
+        if (locale == null || !"es".equals(locale.getLanguage())) return false;
+        if (typed == null || suggestion == null || typed.isEmpty()) return false;
+        if (autoCapitalized || beginningOfSentence
+                || !Character.isUpperCase(typed.charAt(0))) {
+            return false;
+        }
+        return !withoutMarks(typed).equals(withoutMarks(suggestion));
+    }
+
+    private static String withoutMarks(final String w) {
+        return java.text.Normalizer.normalize(w, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
+    }
+
+    // Words whose correction she undid: not auto-corrected again while the keyboard keeps
+    // running. Kept in memory only.
+    private static final java.util.Set<String> REJECTED_CORRECTIONS =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    public static void rememberRejectedCorrection(final String typed) {
+        if (typed == null || typed.isEmpty()) return;
+        REJECTED_CORRECTIONS.add(typed.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isRejectedCorrection(final String typed) {
+        return typed != null && REJECTED_CORRECTIONS.contains(typed.toLowerCase(Locale.ROOT));
     }
 
     private static boolean isLeChangedToSe(final String typed, final String suggestion) {
