@@ -16,6 +16,15 @@ public final class SpanishPreviousWordFix {
             + "(a)(?= +"
             + "(hecho|ido|sido|estado|visto|dicho|llegado|venido|podido|salido)" + END + ")", FLAGS);
 
+    // "no se" -> "no s\u00e9", only where it cannot be "no se puede" or "no se ve": before a
+    // punctuation mark or a word that never follows the pronoun. "lo se" is always "lo s\u00e9".
+    private static final Pattern NO_SE = Pattern.compile(
+            "(?<![\\p{L}\\p{N}])no +(se)(?=[.,;:?!]+ *$|(?: +(?:si|qu[e\u00e9]|c[o\u00f3]mo"
+            + "|d[o\u00f3]nde|ad[o\u00f3]nde|cu[a\u00e1]ndo|cu[a\u00e1]nt[oa]s?|cu[a\u00e1]l(?:es)?"
+            + "|qui[e\u00e9]n(?:es)?|por +qu[e\u00e9]|nada|bien|ni|mucho|yo))" + END + ")", FLAGS);
+    private static final Pattern LO_SE = Pattern.compile(
+            "(?<![\\p{L}\\p{N}])lo +(se)" + END, FLAGS);
+
     // "haber si" at the start of a sentence or after a comma -> "a ver si"
     private static final Pattern A_VER = Pattern.compile(
             "(?:^|[.,?!\u00bf\u00a1\n])[ ]*(haber)(?= +si" + END + ")", FLAGS);
@@ -60,6 +69,8 @@ public final class SpanishPreviousWordFix {
      */
     public static String fix(final String before) {
         String result = replace(HA, before, "ha");
+        if (result == null) result = replace(NO_SE, before, "s\u00e9");
+        if (result == null) result = replace(LO_SE, before, "s\u00e9");
         if (result == null) result = replace(A_VER, before, "a ver");
         if (result == null) result = replace(A_LO, before, "a lo");
         if (result == null) result = replace(SI_NO, before, "si no");
@@ -81,7 +92,8 @@ public final class SpanishPreviousWordFix {
         final Matcher m = pattern.matcher(text);
         if (!m.find()) return null;
         final String typed = m.group(1);
-        final String word = Character.isUpperCase(typed.charAt(0))
+        final String word = typed.length() > 1 && typed.equals(typed.toUpperCase())
+                ? fixed.toUpperCase() : Character.isUpperCase(typed.charAt(0))
                 ? Character.toUpperCase(fixed.charAt(0)) + fixed.substring(1) : fixed;
         return text.substring(0, m.start(1)) + word + text.substring(m.end(1));
     }

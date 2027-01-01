@@ -707,7 +707,7 @@ public final class InputLogic {
         if (" .,;:?!".indexOf(processedEvent.mCodePoint) >= 0) {
             fixPreviousSpanishWord(settingsValues);
         }
-        if (processedEvent.mCodePoint == '?' || processedEvent.mCodePoint == '!') {
+        if ("?!)>]}\u00bb".indexOf(processedEvent.mCodePoint) >= 0) {
             addOpeningSign(settingsValues, (char) processedEvent.mCodePoint);
         }
         // Try to record the word being corrected when the user enters a word character or
@@ -781,7 +781,7 @@ public final class InputLogic {
         // A full buffer may start in the middle of the sentence.
         if (index < 0 || (index == 0 && before.length() >= 400)) return;
         final String tail = before.substring(index);
-        applySpanishChange(tail, (close == '?' ? "\u00bf" : "\u00a1") + tail);
+        applySpanishChange(tail, SpanishOpeningSign.openingFor(close) + tail);
     }
 
     private void applySpanishChange(final String original, final String changed) {
