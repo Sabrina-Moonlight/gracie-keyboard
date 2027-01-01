@@ -20,9 +20,33 @@ public final class SpanishOpeningSign {
 
     // "Hola, \u00bfc\u00f3mo est\u00e1s?": the question starts after the comma.
     private static final Pattern QUESTION_AFTER_COMMA = Pattern.compile(
-            ",\\s+((y |pero )?(qu\u00e9|c\u00f3mo|cu\u00e1l(es)?|cu\u00e1ndo|d\u00f3nde|"
-                    + "ad\u00f3nde|qui\u00e9n(es)?|cu\u00e1nt[oa]s?|por qu\u00e9)(?!\\p{L}))",
+            ",\\s+(" + questionStart() + ")",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // "Vienes, no?": only the tag is the question.
+    private static final Pattern TAG_QUESTION = Pattern.compile(
+            ",\\s+((no|verdad|cierto|ok|vale|s\u00ed|si|eh|ya|y (t\u00fa|tu|vos|usted))\\s*)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // "Hola como estas?": the question starts after the greeting, even without a comma.
+    private static final Pattern QUESTION_AFTER_GREETING = Pattern.compile(
+            "^((hola+|holi+|holis|hey|ey+|oye|oie|bueno|pues|amor|buenas( tardes| noches)?|"
+                    + "buenos d[\u00edi]as|gracias|(muy |todo )?bien|(ja){2,}|j(aja)+),?\\s+)+"
+                    + "(?=" + questionStart() + "|y (t\u00fa|tu|vos|usted)(?!\\p{L}))",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // Smileys are not brackets.
+    private static final Pattern SMILEY = Pattern.compile("[:;=]-?[()\\[\\]]");
+
+    // Words that start a question; without accents only in unambiguous expressions.
+    private static String questionStart() {
+        return "(y |pero |o )?((a|de|en|por|con|para) )?"
+                + "((qu\u00e9|c\u00f3mo|cu\u00e1l(es)?|cu\u00e1ndo|d\u00f3nde|ad\u00f3nde|"
+                + "qui\u00e9n(es)?|cu\u00e1nt[oa]s?)(?!\\p{L})"
+                + "|como (est[a\u00e1]s?|te|va|vas|andas|amaneciste|sigues)(?!\\p{L})"
+                + "|que (tal|haces|onda|pas[o\u00f3])(?!\\p{L})"
+                + "|donde (est[a\u00e1]s?|andas|vas)(?!\\p{L}))";
+    }
 
     private static final List<String> ENGLISH = Arrays.asList(
             "the", "you", "your", "is", "are", "was", "what", "how", "why", "who", "where",
@@ -89,7 +113,8 @@ public final class SpanishOpeningSign {
         final java.util.regex.Matcher ends = SENTENCE_END.matcher(body);
         while (ends.find()) start = ends.end();
         // Already opened by hand: nothing to add. Brackets may span several sentences of a line.
-        final String opened = body.substring(bracket ? body.lastIndexOf('\n') + 1 : start);
+        final String opened = SMILEY.matcher(
+                body.substring(bracket ? body.lastIndexOf('\n') + 1 : start)).replaceAll("");
         if (count(opened, open) > count(opened, close)) return -1;
         final java.util.regex.Matcher clause = CLAUSE_END.matcher(body);
         while (clause.find()) start = Math.max(start, clause.end());
@@ -105,6 +130,12 @@ public final class SpanishOpeningSign {
         final java.util.regex.Matcher comma = QUESTION_AFTER_COMMA.matcher(sentence);
         int afterComma = -1;
         while (comma.find()) afterComma = comma.start(1);
+        final java.util.regex.Matcher tag = TAG_QUESTION.matcher(sentence);
+        if (tag.find()) afterComma = tag.start(1);
+        if (afterComma < 0) {
+            final java.util.regex.Matcher greeting = QUESTION_AFTER_GREETING.matcher(sentence);
+            if (greeting.find()) afterComma = greeting.end();
+        }
         if (afterComma >= 0) {
             start += afterComma;
             sentence = sentence.substring(afterComma);
@@ -136,8 +167,8 @@ public final class SpanishOpeningSign {
         }
         // Already has matching close right after cursor would be handled by caller; here only before.
         // Unbalanced opens in the same line → still insert one close for this open.
-        final String line = beforeIncludingOpen.substring(
-                beforeIncludingOpen.lastIndexOf('\n') + 1);
+        final String line = SMILEY.matcher(beforeIncludingOpen.substring(
+                beforeIncludingOpen.lastIndexOf('\n') + 1, last)).replaceAll("") + open;
         final int opens = count(line, open);
         final int closes = count(line, close);
         // If we just typed the open, opens is at least closes+1; still insert.
@@ -165,6 +196,31 @@ public final class SpanishOpeningSign {
         // Also: text before ends with open+close and cursor is after the close (user typed both
         // and cursor advanced past close — rare). Prefer normal delete then.
         return 0;
+    }
+
+    /**
+     * @return the index of the opening mark that matches the closing mark ending {@code text},
+     *     or -1 if the text does not end with a closing mark or it has no opening one
+     */
+    public static int matchingOpenIndex(final CharSequence text) {
+        if (text == null || text.length() == 0) return -1;
+        final char close = text.charAt(text.length() - 1);
+        final char open = openingFor(close);
+        if (open == 0) return -1;
+        int depth = 0;
+        for (int i = text.length() - 1; i >= 0; i--) {
+            if (text.charAt(i) == close) {
+                depth++;
+            } else if (text.charAt(i) == open && --depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Identifies an opening mark by the text that leads up to it. */
+    public static String pairKey(final CharSequence text, final int openIndex) {
+        return text.subSequence(Math.max(0, openIndex - 24), openIndex + 1).toString();
     }
 
     private static int count(final String text, final char mark) {

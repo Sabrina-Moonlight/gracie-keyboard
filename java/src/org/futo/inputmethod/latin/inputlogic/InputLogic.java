@@ -238,6 +238,7 @@ public final class InputLogic {
     public void startInput(final String combiningSpec, final SettingsValues settingsValues) {
         mEnteredText = null;
         mAutoInsertedCloses.setLength(0);
+        mAutoPairKeys.clear();
         mWordBeingCorrectedByCursor = null;
         numCursorUpdatesSinceInputStarted = 0;
         mConnection.finishComposingText(); // On screen rotation in case we were composing, finish composition before resetting
@@ -708,8 +709,16 @@ public final class InputLogic {
         }
 
         // Backspace right after an automatic Spanish change only undoes that change.
-        final boolean undidSpanishChange = processedEvent.mKeyCode == Constants.CODE_DELETE
-                && undoSpanishChange();
+        // Backspace on the close of an automatic pair removes both marks at once.
+        final boolean deletedAutoPair = processedEvent.mKeyCode == Constants.CODE_DELETE
+                && !processedEvent.isKeyRepeat() && deleteAutoPair(settingsValues);
+        if (deletedAutoPair) {
+            mSpanishChangedText = null;
+            inputTransaction.setDidAffectContents();
+            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+        }
+        final boolean undidSpanishChange = deletedAutoPair
+                || (processedEvent.mKeyCode == Constants.CODE_DELETE && undoSpanishChange());
         if (!processedEvent.isFunctionalKeyEvent()
                 || processedEvent.mKeyCode == Constants.CODE_DELETE) {
             mSpanishChangedText = null;
@@ -785,7 +794,7 @@ public final class InputLogic {
 
     // Null where locale previous-word / opening-sign changes are not wanted.
     // Keep the IPC window small: fixes only need the last few words, not 400 chars.
-    private static final int LOCALE_FIX_TEXT_WINDOW = 96;
+    private static final int LOCALE_FIX_TEXT_WINDOW = 200;
 
     private String textForLocaleFix(final SettingsValues settingsValues) {
         final InputAttributes field = settingsValues.mInputAttributes;
@@ -839,9 +848,36 @@ public final class InputLogic {
         if (before == null) return;
         final int index = SpanishOpeningSign.indexFor(before, close);
         // A full buffer may start in the middle of the sentence.
-        if (index < 0 || (index == 0 && before.length() >= 400)) return;
+        if (index < 0 || (index == 0 && before.length() >= LOCALE_FIX_TEXT_WINDOW)) return;
         final String tail = before.substring(index);
         applySpanishChange(tail, SpanishOpeningSign.openingFor(close) + tail);
+        // Remember the pair; spaces may follow the closing mark.
+        final CharSequence changed = mConnection.getTextBeforeCursor(LOCALE_FIX_TEXT_WINDOW, 0);
+        if (changed == null) return;
+        int end = changed.length();
+        while (end > 0 && changed.charAt(end - 1) == ' ') end--;
+        final CharSequence closed = changed.subSequence(0, end);
+        final int open = SpanishOpeningSign.matchingOpenIndex(closed);
+        if (open >= 0) mAutoPairKeys.add(SpanishOpeningSign.pairKey(closed, open));
+    }
+
+    // Opening marks of the pairs completed automatically in this field.
+    private final java.util.HashSet<String> mAutoPairKeys = new java.util.HashSet<>();
+
+    /** Removes the closing mark before the cursor together with its opening one. */
+    private boolean deleteAutoPair(final SettingsValues settingsValues) {
+        if ((!settingsValues.mAutoPairBrackets && !settingsValues.mAutoPairSpanishSigns)
+                || mAutoPairKeys.isEmpty() || mWordComposer.isComposingWord()
+                || mConnection.hasSelection()) return false;
+        final CharSequence before = mConnection.getTextBeforeCursor(LOCALE_FIX_TEXT_WINDOW, 0);
+        final int open = SpanishOpeningSign.matchingOpenIndex(before);
+        if (open < 0 || !mAutoPairKeys.remove(SpanishOpeningSign.pairKey(before, open))) {
+            return false;
+        }
+        final String inner = before.subSequence(open + 1, before.length() - 1).toString();
+        mConnection.deleteTextBeforeCursor(before.length() - open);
+        if (!inner.isEmpty()) mConnection.commitText(inner, 1);
+        return true;
     }
 
     /**
@@ -857,13 +893,7 @@ public final class InputLogic {
                 || mConnection.hasSelection()) {
             return;
         }
-        final boolean spanishOnly = open == '\u00bf' || open == '\u00a1';
-        if (spanishOnly) {
-            final Locale locale = getDictionaryFacilitatorLocale();
-            if (locale == null || !"es".equals(locale.getLanguage())) return;
-            if (!settingsValues.mAutoCorrectionEnabledPerUserSettings) return;
-        }
-        final CharSequence tb = mConnection.getTextBeforeCursor(32, 0);
+        final CharSequence tb = mConnection.getTextBeforeCursor(LOCALE_FIX_TEXT_WINDOW, 0);
         if (tb == null) return;
         final String before = tb.toString();
         if (!SpanishOpeningSign.shouldInsertCloseAfterOpen(before, open)) return;
@@ -872,13 +902,15 @@ public final class InputLogic {
         if (after != null && after.length() > 0 && !Character.isWhitespace(after.charAt(0))
                 && ")]}?!\u00bb.,;:".indexOf(after.charAt(0)) < 0) return;
         final char close = SpanishOpeningSign.closingFor(open);
-        // Cursor is after the open. Insert close, then move caret back one.
+        // Cursor is after the open. Insert close, then move the cursor back between them.
+        final int cursor = mConnection.getExpectedSelectionEnd();
+        if (cursor <= 0) return;
         mConnection.commitText(String.valueOf(close), 1);
-        final int end = mConnection.getExpectedSelectionEnd();
-        if (end > 0) {
-            mConnection.setSelection(end - 1, end - 1);
-            mAutoInsertedCloses.append(close);
-        }
+        // Text is queued but cursor moves are not: send it first, or the cursor moves too early.
+        mConnection.send();
+        mConnection.setSelection(cursor, cursor);
+        mAutoInsertedCloses.append(close);
+        mAutoPairKeys.add(SpanishOpeningSign.pairKey(before, before.length() - 1));
     }
 
     // Closing marks inserted by addClosingSign that the user has not typed over yet.
