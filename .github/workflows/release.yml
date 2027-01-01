@@ -16,6 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Runs first: if a Spanish writing test fails, stop before the long build.
+      - name: Writing tests
+        run: python3 -B tools/pruebas_escritura/probar.py
+
       - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:

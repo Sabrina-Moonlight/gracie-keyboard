@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 to 11. Only settings and themes are backed up: learned words, clipboard,
+     imported dictionaries and models stay on the phone. -->
+<full-backup-content>
+    <include domain="sharedpref" path="."/>
+    <include domain="device_sharedpref" path="."/>
+    <include domain="file" path="datastore/"/>
+    <include domain="file" path="themes/"/>
+</full-backup-content>

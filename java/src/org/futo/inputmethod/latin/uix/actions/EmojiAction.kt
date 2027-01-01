@@ -1241,7 +1241,8 @@ val EmojiAction = Action(
                             listOf(
                                 DialogRequestItem(resources.getString(R.string.action_emoji_clear_recent_emojis_cancel)) {},
                                 DialogRequestItem(resources.getString(R.string.action_emoji_clear_recent_emojis_clear)) {
-                                    runBlocking {
+                                    // Saved in the background so the keyboard doesn't freeze
+                                    manager.getLifecycleScope().launch {
                                         manager.getContext().resetRecentEmojis()
                                     }
                                     manager.closeActionWindow()

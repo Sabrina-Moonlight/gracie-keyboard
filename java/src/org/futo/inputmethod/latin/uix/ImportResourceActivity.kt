@@ -1,5 +1,6 @@
 package org.futo.inputmethod.latin.uix
 
+import android.widget.Toast
 import android.content.Context
 import android.content.res.Resources
 import android.net.Uri
@@ -20,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +41,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -78,6 +81,7 @@ import org.futo.voiceinput.shared.types.ModelFileFile
 import org.futo.voiceinput.shared.types.ModelLoader
 import java.io.BufferedReader
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.nio.ByteBuffer
@@ -646,6 +650,42 @@ class ImportResourceActivity : ComponentActivity() {
 
     private fun normalizeFilename(name: String) = name.replace("/", "_").replace(":", "_").replace(" ", "_")
 
+    private fun showError(message: Int) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    // Copies the imported file through a temporary one, so a failed copy keeps the previous file
+    private fun replaceFile(outputFile: File, tempDir: File? = outputFile.parentFile, write: (File) -> Unit) {
+        val tempFile = File(tempDir, outputFile.name + ".tmp")
+        try {
+            write(tempFile)
+            if(!tempFile.renameTo(outputFile)) {
+                throw IOException("Couldn't replace ${outputFile.name}")
+            }
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    private fun copyImportedFile(outputFile: File, tempDir: File? = outputFile.parentFile) = replaceFile(outputFile, tempDir) { tempFile ->
+        contentResolver.openInputStream(uri!!)!!.use { inputStream ->
+            tempFile.outputStream().use { outputStream ->
+                inputStream.copyTo(outputStream, 1024)
+            }
+        }
+    }
+
+    private fun importCustomTheme(metadata: ZipThemes.ThemeMetadataResult) {
+        try {
+            contentResolver.openInputStream(uri!!)!!.use {
+                ZipThemes.importTheme(applicationContext, it, metadata)
+            }
+        } catch(e: Exception) {
+            Log.e("ImportResourceActivity", "Couldn't import theme", e)
+            showError(R.string.resource_importer_error_import_failed)
+        }
+    }
+
     private fun applyUserDictSetting(data: DetectedUserDictFile, inputMethodSubtype: InputMethodSubtype) {
         val locale = inputMethodSubtype.locale
 
@@ -656,31 +696,38 @@ class ImportResourceActivity : ComponentActivity() {
             }.bufferedReader(data.encoding!!)
         }
 
-        // 1. Compute filename
-        val md = MessageDigest.getInstance("SHA-1")
-        val utfCharSet = Charset.forName("UTF-8")
-        openReader().use { inputStream ->
-            val buffer = CharArray(8192)
-            var read = inputStream.read(buffer)
-            while(read > 0) {
-                val str = String(buffer, 0, read)
-                md.update(utfCharSet.encode(str))
-                read = inputStream.read(buffer)
+        val fileName = try {
+            // 1. Compute filename
+            val md = MessageDigest.getInstance("SHA-1")
+            val utfCharSet = Charset.forName("UTF-8")
+            openReader().use { inputStream ->
+                val buffer = CharArray(8192)
+                var read = inputStream.read(buffer)
+                while(read > 0) {
+                    val str = String(buffer, 0, read)
+                    md.update(utfCharSet.encode(str))
+                    read = inputStream.read(buffer)
+                }
             }
-        }
 
-        @OptIn(ExperimentalStdlibApi::class)
-        val digest = md.digest().toHexString()
-        val fileName = "${normalizeFilename(data.name)} $locale $digest.txt"
+            @OptIn(ExperimentalStdlibApi::class)
+            val digest = md.digest().toHexString()
+            val name = "${normalizeFilename(data.name)} $locale $digest.txt"
 
-        // 2. Copy file
-        val outputFile = File(applicationContext.getExternalFilesDir(null), fileName)
-        if(outputFile.exists()) { outputFile.delete() }
-
-        openReader().use { inputStream ->
-            outputFile.outputStream().bufferedWriter().use { outputStream ->
-                inputStream.copyTo(outputStream)
+            // 2. Copy file
+            replaceFile(File(applicationContext.getExternalFilesDir(null), name)) { tempFile ->
+                openReader().use { inputStream ->
+                    tempFile.outputStream().bufferedWriter().use { outputStream ->
+                        inputStream.copyTo(outputStream)
+                    }
+                }
             }
+            name
+        } catch(e: Exception) {
+            Log.e("ImportResourceActivity", "Couldn't import user dictionary", e)
+            showError(R.string.resource_importer_error_import_failed)
+            finish()
+            return
         }
 
         // 3. Update reference
@@ -715,53 +762,50 @@ class ImportResourceActivity : ComponentActivity() {
         val outputFileName = "${fileKind.kind.name.lowercase()}_$sanitizedLocaleForFilename${fileKind.kind.extension()}"
 
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                // This is a special case for now
-                if (fileKind.kind == FileKind.Transformer) {
-                    // 1. Copy file
-                    val contentResolver = applicationContext.contentResolver
-                    val outDirectory = ModelPaths.getModelDirectory(applicationContext)
-                    val outputFile = File(outDirectory, outputFileName)
-                    if (outputFile.exists()) {
-                        outputFile.delete()
-                    }
+            val imported = withContext(Dispatchers.IO) {
+                try {
+                    // This is a special case for now
+                    if (fileKind.kind == FileKind.Transformer) {
+                        // 1. Copy file
+                        val outDirectory = ModelPaths.getModelDirectory(applicationContext)
+                        val outputFile = File(outDirectory, outputFileName)
+                        // Temporary file outside the models folder, so it's never listed as a model
+                        copyImportedFile(outputFile, applicationContext.cacheDir)
 
-                    contentResolver.openInputStream(uri!!)!!.use { inputStream ->
-                        outputFile.outputStream().use { outputStream ->
-                            inputStream.copyTo(outputStream, 1024)
-                        }
-                    }
-
-                    // 2. Update reference
-                    val language = locale.split("_").first()
-                    ModelPaths.updateModelOption(applicationContext, language, outputFile)
-                } else {
-                    // 1. Copy file
-                    val contentResolver = applicationContext.contentResolver
-                    contentResolver.openInputStream(uri!!)!!.use { inputStream ->
-                        val outputFile =
+                        // 2. Update reference
+                        val language = locale.split("_").first()
+                        ModelPaths.updateModelOption(applicationContext, language, outputFile)
+                    } else {
+                        // 1. Copy file
+                        copyImportedFile(
                             File(applicationContext.getExternalFilesDir(null), outputFileName)
-                        if(outputFile.exists()) { outputFile.delete() }
+                        )
 
-                        outputFile.outputStream().use { outputStream ->
-                            inputStream.copyTo(outputStream, 1024)
+                        // 2. Update reference
+                        applicationContext.setSetting(
+                            fileKind.kind.preferenceKeyFor(locale),
+                            outputFileName
+                        )
+                        fileKind.name?.let {
+                            applicationContext.setSetting(
+                                fileKind.kind.namePreferenceKeyFor(locale),
+                                it
+                            )
                         }
                     }
-
-                    // 2. Update reference
-                    applicationContext.setSetting(
-                        fileKind.kind.preferenceKeyFor(locale),
-                        outputFileName
-                    )
-                    fileKind.name?.let {
-                        applicationContext.setSetting(
-                            fileKind.kind.namePreferenceKeyFor(locale),
-                            it
-                        )
-                    }
+                    true
+                } catch(e: CancellationException) {
+                    throw e
+                } catch(e: Exception) {
+                    Log.e("ImportResourceActivity", "Couldn't import file", e)
+                    false
                 }
             }
-            GlobalIMEMessage.tryEmit(IMEMessage.ReloadResources)
+            if(imported) {
+                GlobalIMEMessage.tryEmit(IMEMessage.ReloadResources)
+            } else {
+                showError(R.string.resource_importer_error_import_failed)
+            }
             finish()
         }
     }
@@ -786,12 +830,12 @@ class ImportResourceActivity : ComponentActivity() {
                 }
 
                 if(item.v.config == null) {
-                    Text("Error parsing theme:\n" + (item.v.error ?: "?"))
+                    Text(stringResource(R.string.resource_importer_theme_error, item.v.error ?: "?"))
 
                     Button(onClick = {
                         finish()
                     }) {
-                        Text("Close")
+                        Text(stringResource(R.string.resource_importer_close))
                     }
                 } else {
                     Text(
@@ -808,10 +852,12 @@ class ImportResourceActivity : ComponentActivity() {
                         )
                     )
 
+                    if(ZipThemes.exists(applicationContext, item.v.config.id ?: "")) {
+                        Tip("⚠\uFE0F " + stringResource(R.string.theme_customizer_import_custom_theme_replaces))
+                    }
+
                     Button(onClick = {
-                        getInputStream()?.use {
-                            ZipThemes.importTheme(applicationContext, it, item.v)
-                        }
+                        importCustomTheme(item.v)
                         finish()
                     }) {
                         Text(stringResource(R.string.resource_importer_import_button))
@@ -836,16 +882,29 @@ class ImportResourceActivity : ComponentActivity() {
                 metadata = item.v,
                 onApply = {
                     lifecycleScope.launch {
-                        withContext(Dispatchers.IO) {
-                            contentResolver.openInputStream(uri!!)!!.use {
-                                SettingsExporter.loadSettings(
-                                    this@ImportResourceActivity,
-                                    it,
-                                    true
-                                )
+                        val restored = withContext(Dispatchers.IO) {
+                            try {
+                                contentResolver.openInputStream(uri!!)!!.use {
+                                    SettingsExporter.loadSettings(
+                                        this@ImportResourceActivity,
+                                        it,
+                                        true
+                                    )
+                                }
+                                true
+                            } catch (e: Exception) {
+                                Log.e("ImportResourceActivity", "Couldn't restore backup", e)
+                                false
                             }
                         }
                         withContext(Dispatchers.Main) {
+                            if(!restored) {
+                                Toast.makeText(
+                                    this@ImportResourceActivity,
+                                    R.string.resource_importer_error_cfg_backup_damaged,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                             finish()
                         }
                     }
@@ -895,7 +954,10 @@ class ImportResourceActivity : ComponentActivity() {
                         color = MaterialTheme.colorScheme.background
                     ) {
                         Box(Modifier.safeDrawingPadding()) {
-                            InnerScreen()
+                            // A new file starts the screen from zero
+                            key(uri) {
+                                InnerScreen()
+                            }
                         }
                     }
                 }
@@ -951,9 +1013,43 @@ class ImportResourceActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        this.uri = intent?.data!!
+        // The screen is reused when another file is opened while it's still there
+        addOnNewIntentListener { newIntent ->
+            if(newIntent.data != null) {
+                setIntent(newIntent)
+                openFile()
+            }
+        }
 
-        itemBeingImported.value = detectItemBeingImported()
+        if(!openFile()) return
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                updateContent()
+            }
+        }
+
+        val key = getSetting(THEME_KEY)
+        this.themeOption.value = getThemeOption(this, key).orDefault(this)
+    }
+
+    // Returns false if the screen is closing and there's nothing to show
+    private fun openFile(): Boolean {
+        val data = intent?.data
+        if(data == null) {
+            showError(R.string.resource_importer_error_no_file)
+            finish()
+            return false
+        }
+        this.uri = data
+
+        itemBeingImported.value = try {
+            detectItemBeingImported()
+        } catch(e: Exception) {
+            // Damaged file: the screen says it could not be recognized
+            Log.e("ImportResourceActivity", "Couldn't read file", e)
+            null
+        }
 
         val item = itemBeingImported.value
         if(item is ItemBeingImported.CustomTheme && DevAutoAcceptThemeImport) {
@@ -964,22 +1060,13 @@ class ImportResourceActivity : ComponentActivity() {
                 ))
                 BugViewerState.triggerOpen()
             } else {
-                getInputStream()?.use {
-                    ZipThemes.importTheme(applicationContext, it, item.v)
-                }
+                importCustomTheme(item.v)
             }
             finish()
-            return
+            return false
         }
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                updateContent()
-            }
-        }
-
-        val key = getSetting(THEME_KEY)
-        this.themeOption.value = getThemeOption(this, key).orDefault(this)
+        return true
     }
 }
 

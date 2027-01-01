@@ -382,7 +382,8 @@ public class LanguageModelFacilitator(
             suggestionResults,
             settingsValues.mAutoCorrectionThreshold,
             settingsValues.mIsNumberRowEnabled,
-            values.ngramContext
+            values.ngramContext,
+            dictionaryFacilitator.locales
         )
 
 

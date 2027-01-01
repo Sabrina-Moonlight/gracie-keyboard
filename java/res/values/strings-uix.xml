@@ -712,4 +712,10 @@ Default is %1$s</string>
     <string name="personal_dictionary_delete_additional_file">Delete extra dictionary file?</string>
     <!-- %1$s will be replaced with the custom dictionary name -->
     <string name="personal_dictionary_delete_additional_file_text">%1$s will be deleted</string>
+    <string name="resource_importer_error_cfg_backup_damaged">Couldn\'t restore this backup. It may be damaged or incomplete.</string>
+    <string name="theme_customizer_import_custom_theme_replaces">A theme with the same ID already exists. Importing will replace it.</string>
+    <string name="resource_importer_error_no_file">No file was received to import.</string>
+    <string name="resource_importer_error_import_failed">Couldn\'t import this file. It may be damaged, or there may not be enough space.</string>
+    <string name="resource_importer_theme_error">Error parsing theme:\n%s</string>
+    <string name="resource_importer_close">Close</string>
 </resources>

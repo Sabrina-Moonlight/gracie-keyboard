@@ -39,6 +39,9 @@ import org.futo.inputmethod.latin.DictionaryFacilitator;
 import org.futo.inputmethod.latin.LastComposedWord;
 import org.futo.inputmethod.latin.NgramContext;
 import org.futo.inputmethod.latin.RichInputConnection;
+import org.futo.inputmethod.latin.InputAttributes;
+import org.futo.inputmethod.latin.SpanishOpeningSign;
+import org.futo.inputmethod.latin.SpanishPreviousWordFix;
 import org.futo.inputmethod.latin.Suggest;
 import org.futo.inputmethod.latin.Suggest.OnGetSuggestedWordsCallback;
 import org.futo.inputmethod.latin.SuggestedWords;
@@ -682,7 +685,15 @@ public final class InputLogic {
             cancelDoubleSpacePeriodCountdown();
         }
 
-        Event currentEvent = processedEvent;
+        // Backspace right after an automatic Spanish change only undoes that change.
+        final boolean undidSpanishChange = processedEvent.mKeyCode == Constants.CODE_DELETE
+                && undoSpanishChange();
+        if (!processedEvent.isFunctionalKeyEvent()
+                || processedEvent.mKeyCode == Constants.CODE_DELETE) {
+            mSpanishChangedText = null;
+        }
+
+        Event currentEvent = undidSpanishChange ? null : processedEvent;
         while (null != currentEvent) {
             if (currentEvent.isConsumed()) {
                 handleConsumedEvent(currentEvent, inputTransaction);
@@ -693,6 +704,12 @@ public final class InputLogic {
             }
             currentEvent = currentEvent.mNextEvent;
         }
+        if (" .,;:?!".indexOf(processedEvent.mCodePoint) >= 0) {
+            fixPreviousSpanishWord(settingsValues);
+        }
+        if (processedEvent.mCodePoint == '?' || processedEvent.mCodePoint == '!') {
+            addOpeningSign(settingsValues, (char) processedEvent.mCodePoint);
+        }
         // Try to record the word being corrected when the user enters a word character or
         // the backspace key.
         if (!mConnection.hasSlowInputConnection() && !mWordComposer.isComposingWord()
@@ -701,7 +718,8 @@ public final class InputLogic {
             mWordBeingCorrectedByCursor = getWordAtCursor(
                    settingsValues, currentKeyboardScriptId);
         }
-        if (!inputTransaction.didAutoCorrect() && processedEvent.mKeyCode != Constants.CODE_SHIFT
+        if (!inputTransaction.didAutoCorrect() && !undidSpanishChange
+                && processedEvent.mKeyCode != Constants.CODE_SHIFT
                 && processedEvent.mKeyCode != Constants.CODE_CAPSLOCK
                 && processedEvent.mKeyCode != Constants.CODE_SWITCH_ALPHA_SYMBOL)
             mLastComposedWord.deactivate();
@@ -720,6 +738,69 @@ public final class InputLogic {
 
 
         return inputTransaction;
+    }
+
+    // The text before the cursor right after an automatic Spanish change, and what it was.
+    private String mSpanishChangedText;
+    private String mSpanishOriginalText;
+
+    // Null where Spanish changes to already written text are not wanted.
+    private String textForSpanishChange(final SettingsValues settingsValues) {
+        final InputAttributes field = settingsValues.mInputAttributes;
+        final Locale locale = getDictionaryFacilitatorLocale();
+        if (locale == null || !"es".equals(locale.getLanguage())
+                || !settingsValues.mAutoCorrectionEnabledPerUserSettings
+                || field.mIsPasswordField || field.mIsEmailField
+                || field.mIsUriField || field.mIsCodeField
+                || mWordComposer.isComposingWord() || mConnection.hasSelection()) return null;
+        final CharSequence text = mConnection.getTextBeforeCursor(400, 0);
+        return text == null ? null : text.toString();
+    }
+
+    private void fixPreviousSpanishWord(final SettingsValues settingsValues) {
+        final String before = textForSpanishChange(settingsValues);
+        if (before == null) return;
+        final String fixed = SpanishPreviousWordFix.fix(before);
+        if (fixed == null) return;
+        int from = 0;
+        while (from < before.length() && from < fixed.length()
+                && before.charAt(from) == fixed.charAt(from)) from++;
+        if (fixed.length() < before.length()) {
+            // Something was removed: start at a whole word, so that undoing has text to match.
+            while (from > 0 && (from >= fixed.length()
+                    || !Character.isLetter(fixed.charAt(from)))) from--;
+            while (from > 0 && Character.isLetter(fixed.charAt(from - 1))) from--;
+        }
+        applySpanishChange(before.substring(from), fixed.substring(from));
+    }
+
+    private void addOpeningSign(final SettingsValues settingsValues, final char close) {
+        final String before = textForSpanishChange(settingsValues);
+        if (before == null) return;
+        final int index = SpanishOpeningSign.indexFor(before, close);
+        // A full buffer may start in the middle of the sentence.
+        if (index < 0 || (index == 0 && before.length() >= 400)) return;
+        final String tail = before.substring(index);
+        applySpanishChange(tail, (close == '?' ? "\u00bf" : "\u00a1") + tail);
+    }
+
+    private void applySpanishChange(final String original, final String changed) {
+        mConnection.deleteTextBeforeCursor(original.length());
+        mConnection.commitText(changed, 1);
+        mSpanishOriginalText = original;
+        mSpanishChangedText = changed;
+    }
+
+    private boolean undoSpanishChange() {
+        final String changed = mSpanishChangedText;
+        if (changed == null || mWordComposer.isComposingWord() || mConnection.hasSelection()) {
+            return false;
+        }
+        final CharSequence text = mConnection.getTextBeforeCursor(changed.length(), 0);
+        if (text == null || !changed.contentEquals(text)) return false;
+        mConnection.deleteTextBeforeCursor(changed.length());
+        mConnection.commitText(mSpanishOriginalText, 1);
+        return true;
     }
 
     /**
@@ -2032,6 +2113,9 @@ public final class InputLogic {
             final char c = suggestion.charAt(i);
             if (Character.isDigit(c) || "@/\\:#$%^&*+=<>|~`_".indexOf(c) >= 0) return;
         }
+        // "asegurate", "estare": don't learn them, so they keep being offered with the accent.
+        if ("es".equals(getDictionaryFacilitatorLocale().getLanguage())
+                && Suggest.isSpanishSlip(suggestion)) return;
         final boolean wasAutoCapitalized =
                 mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps();
         final long timeStampInSeconds = TimeUnit.MILLISECONDS.toSeconds(

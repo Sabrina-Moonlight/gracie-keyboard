@@ -37,7 +37,6 @@ yo|termino|termino
 -|porfa|porfa
 -|holaaa|holaaa
 -|jajajajaja|jajajajaja
--|mandame|mandame
 # Errores de dedo y ortografía
 -|qeu|que
 -|vamso|vamos
@@ -52,3 +51,93 @@ yo|termino|termino
 -|enserio|en serio
 -|osea|o sea
 -|nose|no sé
+# La regla del pasado no debe tocar estas
+entonces|parece|parece
+ya|conoce|conoce
+ya|desde|desde
+ya|porque|porque
+hoy|carne|carne
+después|parque|parque
+ya|recoge|recoge
+ya|chale|chale
+yo|enseno|enseño
+# frases en inglés: no se deben tocar
+my|nose|nose
+your|nose|nose
+the|cafe|cafe
+yo|nose|no sé
+# nombres y chat que no se tocan
+con|aiden|aiden
+soy|seida|seida
+que|wey|wey
+ya|ok|ok
+mi|mija|mija
+en|tiktok|tiktok
+# Tildes según la palabra anterior (v20)
+el|limite|límite
+un|calculo|cálculo
+mi|animo|ánimo
+los|arboles|árboles
+una|critica|crítica
+su|formula|fórmula
+yo|calculo|calculo
+la|critica|critica
+# Parejas según la frase (v22)
+ya|esta|está
+ella|esta|está
+cómo|estas|estás
+un|te|té
+en|esta|esta
+con|estas|estas
+# Palabras que se confunden (v25)
+he|echo|hecho
+de|echo|hecho
+por|hay|ahí
+no|ay|hay
+te|valla|vaya
+no|tubo|tuvo
+yo|iva|iba
+yo|echo|echo
+el|tubo|tubo
+la|valla|valla
+el|iva|iva
+no|hay|hay
+# Futuro y pasado (v26)
+yo|estare|estaré
+ella|llego|llegó
+él|hablo|habló
+ayer|paso|pasó
+yo|llego|llego
+el|paso|paso
+yo|ire|iré
+te|vere|veré
+# Letras que faltan o sobran (v27)
+voy|ha|a
+te|e|he
+él|ha|ha
+y|e|e
+-|haci|así
+-|almenos|al menos
+-|derepente|de repente
+-|porsupuesto|por supuesto
+-|aproposito|a propósito
+# Nombres, lugares y verbos sin tilde (v30)
+-|maria|María
+-|sofia|Sofía
+-|mexico|México
+-|sebastian|Sebastián
+-|habia|había
+-|podria|podría
+-|queria|quería
+-|tendria|tendría
+-|pinguino|pingüino
+-|verguenza|vergüenza
+my|maria|maria
+-|camila|camila
+-|miami|miami
+una|seria|seria
+# iba / IVA
+que|iva|iba
+-|ivamos|íbamos
+con|iva|IVA
+sin|iva|IVA

@@ -20,7 +20,8 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -44,6 +45,7 @@ import org.futo.inputmethod.latin.uix.VERBOSE_PROGRESS
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
 import org.futo.inputmethod.latin.uix.settings.SettingsActivity
+import org.futo.inputmethod.engine.general.GeneralIME
 import org.futo.inputmethod.latin.uix.utils.ModelOutputSanitizer
 import org.futo.inputmethod.latin.xlm.UserDictionaryObserver
 import org.futo.inputmethod.updates.openURI
@@ -229,11 +231,25 @@ private class VoiceInputActionWindow(
         }
     }
 
-    override fun close(): CloseResult {
-        inputTransaction.cancel()
-        runBlocking { initJob.cancelAndJoin() }
+    private fun stopRecognizer() {
         recognizerView.value?.cancel()
         state.modelManager.cancelAll()
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    override fun close(): CloseResult {
+        inputTransaction.cancel()
+        if(initJob.isCompleted) {
+            stopRecognizer()
+        } else {
+            // Still loading: don't freeze the keyboard waiting for it. Stop the microphone as soon
+            // as it ends, even if the keyboard is closing too (that's why it's GlobalScope).
+            initJob.cancel()
+            GlobalScope.launch(Dispatchers.Main) {
+                initJob.join()
+                stopRecognizer()
+            }
+        }
         return CloseResult.Default
     }
 
@@ -263,11 +279,19 @@ private class VoiceInputActionWindow(
         }
     }
 
+    // Names keep their capital in the middle of a sentence
+    private fun sanitize(result: String): String {
+        val ime = manager.getCurrentIME() as? GeneralIME
+        return ModelOutputSanitizer.sanitize(result, inputTransaction.textContext) {
+            ime?.isProperName(it) == true
+        }
+    }
+
     override fun finished(result: String) {
         wasFinished = true
 
         manager.getLifecycleScope().launch(Dispatchers.Main) {
-            val sanitized = ModelOutputSanitizer.sanitize(result, inputTransaction.textContext)
+            val sanitized = sanitize(result)
             inputTransaction.commit(sanitized)
             manager.announce(result)
             manager.closeActionWindow()
@@ -276,7 +300,7 @@ private class VoiceInputActionWindow(
 
     override fun partialResult(result: String) {
         manager.getLifecycleScope().launch(Dispatchers.Main) {
-            val sanitized = ModelOutputSanitizer.sanitize(result, inputTransaction.textContext)
+            val sanitized = sanitize(result)
             inputTransaction.updatePartial(sanitized)
         }
     }

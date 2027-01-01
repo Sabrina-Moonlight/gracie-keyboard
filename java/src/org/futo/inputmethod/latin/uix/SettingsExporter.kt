@@ -58,7 +58,10 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.zip.CRC32
+import java.util.zip.CheckedInputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -155,7 +158,6 @@ object SettingsExporter {
                 "n" -> editor.remove(k)
             }
         }
-        editor.apply()
     }
 
     private fun writePersonalDict(
@@ -307,7 +309,70 @@ object SettingsExporter {
 
     private fun String.splitSlash(): String = split("/", limit = 2)[1]
 
+    // A name inside a backup must not lead outside the folder it is restored into.
+    private fun isSafeEntryName(name: String): Boolean {
+        val parts = name.split("/")
+        if (parts.any { it.isEmpty() || it == "." || it == ".." }) return false
+        return when (parts[0]) {
+            "ext", "transformers", "clipboard", "mozc", "themes" -> parts.size == 2
+            "userdict" -> parts.size == 3 && parts[1].startsWith("UserHistoryDictionary")
+            else -> true
+        }
+    }
+
+    // Reads the whole backup and throws if anything is missing or damaged, so that nothing
+    // gets deleted for a file that can't be restored.
+    private suspend fun checkBackup(context: Context, file: File) = ZipFile(file).use { zip ->
+        require(zip.getEntry(versionFileName) != null) { "Not a settings backup" }
+        require(zip.getEntry(sharedPreferencesFileName) != null) { "Incomplete backup" }
+
+        for (entry in zip.entries()) {
+            if (entry.isDirectory) continue
+            require(isSafeEntryName(entry.name)) { "Unsafe file name: ${entry.name}" }
+
+            val crc = CRC32()
+            CheckedInputStream(zip.getInputStream(entry), crc).use { input ->
+                when (entry.name) {
+                    datastoreFileName -> PreferencesSerializer.readFrom(
+                        input.readAllBytesCompat().inputStream().source().buffer()
+                    )
+
+                    // Parsed into an editor that is never saved
+                    sharedPreferencesFileName -> readSharedPrefs(
+                        getDefaultSharedPreferences(context).edit(), input
+                    )
+
+                    personalDictFileName -> Json.decodeFromString<List<PersonalWord>>(
+                        input.readAllBytesCompat().toByteString().utf8()
+                    )
+
+                    else -> {
+                        val buffer = ByteArray(8192)
+                        while (input.read(buffer) != -1) { }
+                    }
+                }
+            }
+            require(crc.value == entry.crc) { "Damaged file: ${entry.name}" }
+        }
+    }
+
     suspend fun loadSettings(
+        context: Context,
+        inputStream: InputStream,
+        destructive: Boolean
+    ) {
+        // Work on a copy: it is read once to check it and again to restore it.
+        val copy = File.createTempFile("restore", ".backup", context.cacheDir)
+        try {
+            copy.outputStream().use { inputStream.copyTo(it) }
+            checkBackup(context, copy)
+            copy.inputStream().use { restoreSettings(context, it, destructive) }
+        } finally {
+            copy.delete()
+        }
+    }
+
+    private suspend fun restoreSettings(
         context: Context,
         inputStream: InputStream,
         destructive: Boolean
@@ -350,6 +415,8 @@ object SettingsExporter {
         }
         while (entry != null) {
             when {
+                entry.isDirectory -> {}
+
                 entry.name == versionFileName -> {}
 
                 entry.name == datastoreFileName -> {

@@ -30,6 +30,7 @@ import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.Dictionary
 import org.futo.inputmethod.latin.DictionaryFacilitator
 import org.futo.inputmethod.latin.DictionaryFacilitatorProvider
+import org.futo.inputmethod.latin.Suggest
 import org.futo.inputmethod.latin.NgramContext
 import org.futo.inputmethod.latin.RichInputMethodManager
 import org.futo.inputmethod.latin.Subtypes.switchToNextLanguage
@@ -778,6 +779,15 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             Settings.getInstance().current,
             helper.keyboardSwitcher.keyboard
         )
+    }
+
+    // A name: one of the listed ones, or a word the dictionaries only know with its capital
+    fun isProperName(word: String): Boolean {
+        if (word.isEmpty() || !word.first().isUpperCase()) return false
+        if (Suggest.isListedName(word)) return true
+
+        return dictionaryFacilitator.isValidSpellingWord(word) &&
+                !dictionaryFacilitator.isValidSpellingWord(word.lowercase(settings.current.mLocale))
     }
 
     override fun setNeutralSuggestionStrip() {

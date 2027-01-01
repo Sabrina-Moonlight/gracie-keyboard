@@ -115,7 +115,7 @@ static TrieId ITrie_GetChild(void* self, TrieId id, uint32_t idx) {
 
     auto precomputedChildren = dic->exceptional_children.find(id);
     if(precomputedChildren != dic->exceptional_children.end()) {
-        if(idx > precomputedChildren->second.size()) return 0;
+        if(idx >= precomputedChildren->second.size()) return 0;
         else return precomputedChildren->second[idx];
     }
 

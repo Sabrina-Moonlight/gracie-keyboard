@@ -29,10 +29,15 @@ object ModelOutputSanitizer {
     }
 
     private val englishIRegex = Regex("^I\\s.*")
-    private val beforeEndsPunctRegex = Regex(".*[.:?!]$")
+    private val beforeEndsPunctRegex = Regex(".*[.:?!…]$")
 
     @JvmStatic
-    fun sanitize(result: String, textContext: TextContext?): String {
+    @JvmOverloads
+    fun sanitize(
+        result: String,
+        textContext: TextContext?,
+        isProperName: (String) -> Boolean = { false }
+    ): String {
         if (textContext == null) {
             return result
         }
@@ -70,7 +75,8 @@ object ModelOutputSanitizer {
                 trimmed[0].isUpperCase() &&
                 trimmed[1].isUpperCase()
         val isEnglishI = locale.language == "en" && ((trimmed.length == 1 && trimmed.first() == 'I') || englishIRegex.matches(trimmed))
-        val needsLowercase = !beforeTrimmed.isEmpty() && !beforeEndsPunctRegex.matches(beforeTrimmed) && !isAcronym && !isEnglishI
+        val needsLowercase = !beforeTrimmed.isEmpty() && !beforeEndsPunctRegex.matches(beforeTrimmed) && !isAcronym && !isEnglishI &&
+                !isProperName(trimmed.takeWhile { it.isLetter() })
         if (needsLowercase) {
             trimmed = trimmed.replaceFirstChar { it.lowercase(locale) }
         }

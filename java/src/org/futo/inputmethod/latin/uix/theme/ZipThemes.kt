@@ -22,6 +22,7 @@ import org.futo.inputmethod.latin.utils.ZipFileHelper
 import org.futo.inputmethod.latin.utils.readAllBytesCompat
 import java.io.BufferedOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -180,6 +181,10 @@ object ZipThemes {
             if(config == null) throw Exception("Config not found")
             if(config?.id == null || (config?.id?.length ?: 0) < 3) throw Exception("ID must be at least 3 characters for a custom theme")
             if(config?.id?.endsWith('_') == true) throw Exception("ID must not end with underscores")
+            if(!isSafeId(config?.id)) {
+                config = null
+                throw Exception("ID must not contain slashes")
+            }
         } catch(e: Exception) {
             error += "Cause: ${e.message}\n\nStack trace: ${e.stackTrace.map { it.toString() }}"
             e.printStackTrace()
@@ -189,6 +194,11 @@ object ZipThemes {
         }
     }
 
+    // The ID becomes a file name
+    private fun isSafeId(id: String?) = id != null && id.none { it == '/' || it == '\\' || it == '\u0000' }
+
+    fun exists(context: Context, id: String) = File(customThemesDir(context), "${id}.zip").isFile
+
     fun importTheme(context: Context, inputStream: InputStream, metadata: ThemeMetadataResult) {
         if(metadata.config == null) {
             throwIfDebug(IllegalArgumentException("Theme must parse successfully before being imported: ${metadata.error}"))
@@ -196,10 +206,18 @@ object ZipThemes {
         }
 
         val id = metadata.config.id!!
+        if(!isSafeId(id)) return
         val file = File(customThemesDir(context), "${id}.zip")
 
-        file.outputStream().use { outputStream ->
-            inputStream.copyTo(outputStream)
+        // A failed copy must not damage a theme that already exists
+        val tempFile = File(context.cacheDir, "${file.name}.tmp")
+        try {
+            tempFile.outputStream().use { outputStream ->
+                inputStream.copyTo(outputStream)
+            }
+            if(!tempFile.renameTo(file)) throw IOException("Couldn't save theme $id")
+        } finally {
+            tempFile.delete()
         }
 
         invalidateCache(custom(id))
