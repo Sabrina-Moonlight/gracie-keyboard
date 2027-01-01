@@ -900,6 +900,18 @@ val TypingSettingsMenu = UserSettingsMenu(
             default = {true}
         ),
         userSettingToggleSharedPrefs(
+            title = R.string.auto_pair_brackets,
+            subtitle = R.string.auto_pair_brackets_summary,
+            key = Settings.PREF_AUTO_PAIR_BRACKETS,
+            default = {true}
+        ),
+        userSettingToggleSharedPrefs(
+            title = R.string.auto_pair_spanish_signs,
+            subtitle = R.string.auto_pair_spanish_signs_summary,
+            key = Settings.PREF_AUTO_PAIR_SPANISH_SIGNS,
+            default = {true}
+        ),
+        userSettingToggleSharedPrefs(
             title = R.string.popup_on_keypress,
             key = Settings.PREF_POPUP_ON,
             default = {booleanResource(R.bool.config_default_key_preview_popup)}

@@ -106,6 +106,10 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_BACKSPACE_UNDO_AUTOCORRECT =
             "pref_backspace_undo_autocorrect";
 
+    // Auto-pair signs: insert matching close when typing open, and insert open when typing close.
+    public static final String PREF_AUTO_PAIR_BRACKETS = "pref_auto_pair_brackets";
+    public static final String PREF_AUTO_PAIR_SPANISH_SIGNS = "pref_auto_pair_spanish_signs";
+
     public static final String PREF_SPACEBAR_MODE_LEGACY = "pref_spacebar_mode";
     public static final int SPACEBAR_MODE_SWIPE_CURSOR_LEGACY = 0; // Long-Press switches language, swipe moves cursor
     public static final int SPACEBAR_MODE_SWIPE_LANGUAGE_LEGACY = 1; // Swipe switches language, long-press+drag moves cursor

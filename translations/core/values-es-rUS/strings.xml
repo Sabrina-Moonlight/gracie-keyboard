@@ -85,4 +85,8 @@
     <string name="user_dict_settings_more_languages" msgid="4436784162689712198">"Más idiomas"</string>
     <string name="user_dict_settings_delete" msgid="7688033506773806537">"Eliminar"</string>
     <string name="user_dict_fast_scroll_alphabet" msgid="6814045626833403178">" ABCDEFGHIJKLMNOPQRSTUVWXYZ"</string>
+    <string name="auto_pair_brackets">Emparejar paréntesis</string>
+    <string name="auto_pair_brackets_summary">Inserta el otro ( ) [ ] { } « » al escribir un lado</string>
+    <string name="auto_pair_spanish_signs">Emparejar ¿ ¡</string>
+    <string name="auto_pair_spanish_signs_summary">Inserta el otro ¿ ? ¡ ! al escribir un lado</string>
 </resources>

@@ -43,6 +43,11 @@
     <string name="use_double_space_period">Double-space period</string>
     <!-- Description for option enabling or disabling the double-space period feature that lets double tap on spacebar insert a period followed by a space [CHAR LIMIT=65] -->
     <string name="use_double_space_period_summary">Double tap on spacebar inserts a period followed by a space</string>
+    <string name="auto_pair_brackets">Auto-pair brackets</string>
+    <string name="auto_pair_brackets_summary">Insert matching ( ) [ ] { } « » when you type one side</string>
+    <string name="auto_pair_spanish_signs">Auto-pair ¿ ¡</string>
+    <string name="auto_pair_spanish_signs_summary">Insert matching ¿ ? ¡ ! when you type one side (Spanish)</string>
+
 
     <!-- Option to enable auto capitalization of sentences -->
     <string name="auto_cap">Auto-capitalization</string>

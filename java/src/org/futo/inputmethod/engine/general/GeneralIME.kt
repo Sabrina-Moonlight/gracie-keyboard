@@ -560,11 +560,12 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         val seqId = sequenceId.incrementAndGet()
 
         val delayTime = when {
-            // With transformer off keep 40ms static delay for legacy reasons (less battery use)
-            languageModelFacilitator.shouldPassThroughToLegacy() -> 40L
+            // Legacy dictionary path: slightly longer debounce saves battery on rapid typing
+            languageModelFacilitator.shouldPassThroughToLegacy() -> 48L
 
-            // On fast devices, prefer to wait less to improve responsiveness
-            else -> 40L.coerceAtMost(timeTakenToUpdate / 2).coerceAtLeast(16L)
+            // On fast devices, prefer to wait less to improve responsiveness; floor 20ms
+            // so we coalesce key bursts without feeling laggy.
+            else -> 48L.coerceAtMost(timeTakenToUpdate / 2).coerceAtLeast(20L)
         }
 
         updateSuggestionJob = helper.lifecycleScope.launch {

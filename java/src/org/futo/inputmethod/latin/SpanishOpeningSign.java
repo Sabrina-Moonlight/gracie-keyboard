@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Finds where the opening mark goes when "?", "!" or a closing bracket or angle quote is typed in Spanish. */
+/**
+ * Spanish and bracket pairing: when a closing mark is typed, find where the opening goes;
+ * when an opening mark is typed, optionally insert the matching close after the cursor.
+ */
 public final class SpanishOpeningSign {
     private static final int MAX_SENTENCE = 150;
 
@@ -28,7 +31,7 @@ public final class SpanishOpeningSign {
 
     private SpanishOpeningSign() {}
 
-    /** The mark that pairs with the typed one, or 0 if the typed one has none. */
+    /** The opening mark that pairs with the typed closing one, or 0 if none. */
     public static char openingFor(final char close) {
         switch (close) {
             case '?': return '\u00bf';
@@ -40,6 +43,31 @@ public final class SpanishOpeningSign {
             case '\u00bb': return '\u00ab';
             default: return 0;
         }
+    }
+
+    /** The closing mark that pairs with the typed opening one, or 0 if none. */
+    public static char closingFor(final char open) {
+        switch (open) {
+            case '\u00bf': return '?';
+            case '\u00a1': return '!';
+            case '(': return ')';
+            case '<': return '>';
+            case '[': return ']';
+            case '{': return '}';
+            case '\u00ab': return '\u00bb';
+            default: return 0;
+        }
+    }
+
+    /** True if this code point is an opening mark we auto-complete with a closing pair. */
+    public static boolean isAutoCloseableOpen(final int codePoint) {
+        // "<" is left alone: "<3" and "a < b" must stay as typed.
+        return codePoint != '<' && closingFor((char) codePoint) != 0;
+    }
+
+    /** True if this code point is a closing mark we may insert an opening for. */
+    public static boolean isAutoOpenableClose(final int codePoint) {
+        return openingFor((char) codePoint) != 0;
     }
 
     /**
@@ -89,6 +117,54 @@ public final class SpanishOpeningSign {
             if (ENGLISH.contains(word)) return -1;
         }
         return start;
+    }
+
+    /**
+     * Whether we should insert the matching close right after an opening mark just typed.
+     * Skips emoticons and incomplete pairs already balanced in the immediate context.
+     */
+    public static boolean shouldInsertCloseAfterOpen(final String beforeIncludingOpen, final char open) {
+        final char close = closingFor(open);
+        if (close == 0) return false;
+        if (beforeIncludingOpen.isEmpty()) return false;
+        final int last = beforeIncludingOpen.length() - 1;
+        if (beforeIncludingOpen.charAt(last) != open) return false;
+        // ":(" ":)" style: letter/digit not required before open, but avoid after colon without space.
+        if (last >= 1) {
+            final char prev = beforeIncludingOpen.charAt(last - 1);
+            if (prev == ':' || prev == ';') return false;
+        }
+        // Already has matching close right after cursor would be handled by caller; here only before.
+        // Unbalanced opens in the same line → still insert one close for this open.
+        final String line = beforeIncludingOpen.substring(
+                beforeIncludingOpen.lastIndexOf('\n') + 1);
+        final int opens = count(line, open);
+        final int closes = count(line, close);
+        // If we just typed the open, opens is at least closes+1; still insert.
+        if (opens <= closes) return false;
+        return true;
+    }
+
+    /**
+     * If the text right before the cursor is open+close (pair just inserted, cursor between them
+     * after moving? or open alone with close after), detect a paired delete.
+     * @param textBefore cursor-before text
+     * @param textAfter  cursor-after text (may be null)
+     * @return 2 if should delete open before and close after; 1 if only one char; 0 if not our case
+     */
+    public static int pairedDeleteLength(final CharSequence textBefore, final CharSequence textAfter) {
+        if (textBefore == null || textBefore.length() == 0) return 0;
+        final int beforeCp = Character.codePointBefore(textBefore, textBefore.length());
+        final char open = (char) beforeCp;
+        final char close = closingFor(open);
+        if (close == 0) return 0;
+        if (textAfter != null && textAfter.length() > 0
+                && textAfter.charAt(0) == close) {
+            return Character.charCount(beforeCp) + 1;
+        }
+        // Also: text before ends with open+close and cursor is after the close (user typed both
+        // and cursor advanced past close — rare). Prefer normal delete then.
+        return 0;
     }
 
     private static int count(final String text, final char mark) {

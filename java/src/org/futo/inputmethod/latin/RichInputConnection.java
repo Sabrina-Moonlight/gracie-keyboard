@@ -341,38 +341,50 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     public void commitText(final CharSequence text, final int newCursorPosition) {
         if (DEBUG_BATCH_NESTING) checkBatchEdit();
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
+        // Cap the cached before-cursor text so multi-megabyte pastes do not grow the cache forever.
+        final int maxCache = 1024;
         mCommittedTextBeforeComposingText.append(text);
+        if (mCommittedTextBeforeComposingText.length() > maxCache) {
+            mCommittedTextBeforeComposingText.delete(0,
+                    mCommittedTextBeforeComposingText.length() - maxCache);
+        }
         // TODO: the following is exceedingly error-prone. Right now when the cursor is in the
-        // middle of the composing word mComposingText only holds the part of the composing text
-        // that is before the cursor, so this actually works, but it's terribly confusing. Fix this.
+        // middle of the composing word mComposingText will be reset when any commitment happens,
+        // which is correct, but the logic is still very fragile and we should fix this.
         mExpectedSelStart += text.length() - mComposingText.length();
         mExpectedSelEnd = mExpectedSelStart;
         mComposingText.setLength(0);
         if (isConnected()) {
-            mTempObjectForCommitText.clear();
-            mTempObjectForCommitText.append(text);
-            final CharacterStyle[] spans = mTempObjectForCommitText.getSpans(
-                    0, text.length(), CharacterStyle.class);
-            for (final CharacterStyle span : spans) {
-                final int spanStart = mTempObjectForCommitText.getSpanStart(span);
-                final int spanEnd = mTempObjectForCommitText.getSpanEnd(span);
-                final int spanFlags = mTempObjectForCommitText.getSpanFlags(span);
-                // We have to adjust the end of the span to include an additional character.
-                // This is to avoid splitting a unicode surrogate pair.
-                // See org.futo.inputmethod.latin.common.Constants.UnicodeSurrogate
-                // See https://b.corp.google.com/issues/19255233
-                if (0 < spanEnd && spanEnd < mTempObjectForCommitText.length()) {
-                    final char spanEndChar = mTempObjectForCommitText.charAt(spanEnd - 1);
-                    final char nextChar = mTempObjectForCommitText.charAt(spanEnd);
-                    if (UnicodeSurrogate.isLowSurrogate(spanEndChar)
-                            && UnicodeSurrogate.isHighSurrogate(nextChar)) {
-                        mTempObjectForCommitText.setSpan(span, spanStart, spanEnd + 1, spanFlags);
+            // Large plain pastes: skip SpannableStringBuilder span walk (can freeze the UI thread).
+            if (text.length() >= 200 && !(text instanceof android.text.Spanned)) {
+                mIC.commitText(text, newCursorPosition);
+            } else {
+                mTempObjectForCommitText.clear();
+                mTempObjectForCommitText.append(text);
+                final CharacterStyle[] spans = mTempObjectForCommitText.getSpans(
+                        0, text.length(), CharacterStyle.class);
+                for (final CharacterStyle span : spans) {
+                    final int spanStart = mTempObjectForCommitText.getSpanStart(span);
+                    final int spanEnd = mTempObjectForCommitText.getSpanEnd(span);
+                    final int spanFlags = mTempObjectForCommitText.getSpanFlags(span);
+                    // We have to adjust the end of the span to include an additional character.
+                    // This is to avoid splitting a unicode surrogate pair.
+                    // See org.futo.inputmethod.latin.common.Constants.UnicodeSurrogate
+                    // See https://b.corp.google.com/issues/19255233
+                    if (0 < spanEnd && spanEnd < mTempObjectForCommitText.length()) {
+                        final char spanEndChar = mTempObjectForCommitText.charAt(spanEnd - 1);
+                        final char nextChar = mTempObjectForCommitText.charAt(spanEnd);
+                        if (UnicodeSurrogate.isLowSurrogate(spanEndChar)
+                                && UnicodeSurrogate.isHighSurrogate(nextChar)) {
+                            mTempObjectForCommitText.setSpan(span, spanStart, spanEnd + 1, spanFlags);
+                        }
                     }
                 }
+                mIC.commitText(mTempObjectForCommitText, newCursorPosition);
             }
-            mIC.commitText(mTempObjectForCommitText, newCursorPosition);
         }
     }
+
 
     @Nullable
     public CharSequence getSelectedText(final int flags) {
@@ -548,6 +560,16 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         }
         if (isConnected()) {
             mIC.deleteSurroundingText(beforeLength, 0);
+        }
+        if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
+    }
+
+    /** Deletes {@code afterLength} characters immediately after the cursor. */
+    public void deleteTextAfterCursor(final int afterLength) {
+        if (DEBUG_BATCH_NESTING) checkBatchEdit();
+        if (afterLength <= 0) return;
+        if (isConnected()) {
+            mIC.deleteSurroundingText(0, afterLength);
         }
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
     }
@@ -747,15 +769,17 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         NgramContext ngramContext = NgramContextUtils.getNgramContextFromNthPreviousWord(
                 prev, spacingAndPunctuations, n);
 
-        CharSequence seq = getTextBeforeCursor(4096, 0);
+        // 512 chars is enough for LM context and avoids large IPC on every suggestion request.
+        final int fullContextSize = 512;
+        CharSequence seq = getTextBeforeCursor(fullContextSize, 0);
         if(seq != null) {
             ngramContext.fullContext = seq.toString();
 
-            if (ngramContext.fullContext.length() == 4096) {
+            if (ngramContext.fullContext.length() == fullContextSize) {
                 int begin_index = ngramContext.fullContext.split(" ")[0].length() + 1;
 
-                // If we have a 4096 character long word with no spaces this check will fail
-                if(begin_index < 4096) {
+                // If we have a fullContextSize character long word with no spaces this check will fail
+                if(begin_index < fullContextSize) {
                     ngramContext.fullContext = String.join(" ", ngramContext.fullContext.split(" ")).substring(begin_index);
                 }
             }

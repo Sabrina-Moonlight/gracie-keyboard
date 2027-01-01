@@ -860,6 +860,12 @@ public class LatinIMELegacy implements KeyboardActionListener,
             // No need to feedback while finger is dragging.
             return;
         }
+        // While holding delete/space, feedback every N repeats only — continuous vibrate
+        // and sound on every tick drains battery and can stutter the UI thread.
+        if (repeatCount > 0
+                && (repeatCount % PERIOD_FOR_AUDIO_AND_HAPTIC_FEEDBACK_IN_KEY_REPEAT) != 0) {
+            return;
+        }
         final AudioAndHapticFeedbackManager feedbackManager =
                 AudioAndHapticFeedbackManager.getInstance();
         feedbackManager.performHapticFeedback(keyboardView, repeatCount > 0);

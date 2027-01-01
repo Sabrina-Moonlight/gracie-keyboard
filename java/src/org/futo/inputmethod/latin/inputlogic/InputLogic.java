@@ -42,6 +42,7 @@ import org.futo.inputmethod.latin.RichInputConnection;
 import org.futo.inputmethod.latin.InputAttributes;
 import org.futo.inputmethod.latin.SpanishOpeningSign;
 import org.futo.inputmethod.latin.SpanishPreviousWordFix;
+import org.futo.inputmethod.latin.EnglishPreviousWordFix;
 import org.futo.inputmethod.latin.Suggest;
 import org.futo.inputmethod.latin.Suggest.OnGetSuggestedWordsCallback;
 import org.futo.inputmethod.latin.SuggestedWords;
@@ -236,6 +237,7 @@ public final class InputLogic {
      */
     public void startInput(final String combiningSpec, final SettingsValues settingsValues) {
         mEnteredText = null;
+        mAutoInsertedCloses.setLength(0);
         mWordBeingCorrectedByCursor = null;
         numCursorUpdatesSinceInputStarted = 0;
         mConnection.finishComposingText(); // On screen rotation in case we were composing, finish composition before resetting
@@ -367,20 +369,35 @@ public final class InputLogic {
      * @param event the input event containing the data.
      * @return the complete transaction object
      */
+    /** Above this size, paste/text input skips suggestion strip and heavy post-processing. */
+    private static final int LARGE_TEXT_INPUT_THRESHOLD = 200;
+
     public InputTransaction onTextInput(final SettingsValues settingsValues, final Event event, final int keyboardShiftMode) {
         final String rawText = event.getTextToCommit().toString();
         final InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
                 getActualCapsMode(settingsValues, keyboardShiftMode));
+        final boolean largePaste = rawText.length() >= LARGE_TEXT_INPUT_THRESHOLD;
         mConnection.beginBatchEdit();
         if (mWordComposer.isComposingWord()) {
-            commitCurrentAutoCorrection(settingsValues, rawText);
+            if (largePaste) {
+                // Commit composing as typed without auto-correct against a huge paste.
+                mConnection.finishComposingText();
+                resetComposingState(true /* alsoResetLastComposedWord */);
+            } else {
+                commitCurrentAutoCorrection(settingsValues, rawText);
+            }
         } else {
             resetComposingState(true /* alsoResetLastComposedWord */);
         }
-        postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_NONE);
-        final String text = performSpecificTldProcessingOnTextInput(rawText);
-        if (SpaceState.PHANTOM == mSpaceState) {
+        // Skip suggestion strip refresh for large pastes (main freeze source).
+        if (!largePaste) {
+            postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_NONE);
+        } else {
+            mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+        }
+        final String text = largePaste ? rawText : performSpecificTldProcessingOnTextInput(rawText);
+        if (!largePaste && SpaceState.PHANTOM == mSpaceState) {
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
 
@@ -388,7 +405,9 @@ public final class InputLogic {
             if(mConnection.cursorNotPrecededByWhitespace()) mConnection.commitText(" ", 1);
         }
         mConnection.commitText(text, 1);
-        StatsUtils.onWordCommitUserTyped(mEnteredText, mWordComposer.isBatchMode());
+        if (!largePaste) {
+            StatsUtils.onWordCommitUserTyped(mEnteredText, mWordComposer.isBatchMode());
+        }
 
         if(event.mKeyCode == Constants.CODE_OUTPUT_TEXT_WITH_SPACES) {
             insertOrSetPhantomSpace(settingsValues);
@@ -396,8 +415,11 @@ public final class InputLogic {
         mConnection.endBatchEdit();
         // Space state must be updated before calling updateShiftState
         mSpaceState = SpaceState.NONE;
-        mEnteredText = text;
+        // Do not keep multi-kilobyte paste in mEnteredText (backspace-revert buffer).
+        mEnteredText = largePaste ? null : text;
         mWordBeingCorrectedByCursor = null;
+        mSpanishChangedText = null;
+        mSpanishOriginalText = null;
         inputTransaction.setDidAffectContents();
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
         return inputTransaction;
@@ -704,11 +726,28 @@ public final class InputLogic {
             }
             currentEvent = currentEvent.mNextEvent;
         }
+        skipAutoInsertedClose(processedEvent.mCodePoint);
         if (" .,;:?!".indexOf(processedEvent.mCodePoint) >= 0) {
             fixPreviousSpanishWord(settingsValues);
         }
         if ("?!)>]}\u00bb".indexOf(processedEvent.mCodePoint) >= 0) {
-            addOpeningSign(settingsValues, (char) processedEvent.mCodePoint);
+            final char close = (char) processedEvent.mCodePoint;
+            final boolean allowed = (close == '?' || close == '!')
+                    ? settingsValues.mAutoPairSpanishSigns
+                    : settingsValues.mAutoPairBrackets;
+            if (allowed) {
+                addOpeningSign(settingsValues, close);
+            }
+        }
+        // Auto-complete closing pair when typing opening Spanish/bracket marks.
+        if (SpanishOpeningSign.isAutoCloseableOpen(processedEvent.mCodePoint)) {
+            final char open = (char) processedEvent.mCodePoint;
+            final boolean allowed = (open == '\u00bf' || open == '\u00a1')
+                    ? settingsValues.mAutoPairSpanishSigns
+                    : settingsValues.mAutoPairBrackets;
+            if (allowed) {
+                addClosingSign(settingsValues, open);
+            }
         }
         // Try to record the word being corrected when the user enters a word character or
         // the backspace key.
@@ -744,23 +783,38 @@ public final class InputLogic {
     private String mSpanishChangedText;
     private String mSpanishOriginalText;
 
-    // Null where Spanish changes to already written text are not wanted.
-    private String textForSpanishChange(final SettingsValues settingsValues) {
+    // Null where locale previous-word / opening-sign changes are not wanted.
+    // Keep the IPC window small: fixes only need the last few words, not 400 chars.
+    private static final int LOCALE_FIX_TEXT_WINDOW = 96;
+
+    private String textForLocaleFix(final SettingsValues settingsValues) {
         final InputAttributes field = settingsValues.mInputAttributes;
         final Locale locale = getDictionaryFacilitatorLocale();
-        if (locale == null || !"es".equals(locale.getLanguage())
+        if (locale == null
                 || !settingsValues.mAutoCorrectionEnabledPerUserSettings
                 || field.mIsPasswordField || field.mIsEmailField
                 || field.mIsUriField || field.mIsCodeField
-                || mWordComposer.isComposingWord() || mConnection.hasSelection()) return null;
-        final CharSequence text = mConnection.getTextBeforeCursor(400, 0);
+                || mWordComposer.isComposingWord() || mConnection.hasSelection()
+                || mConnection.hasSlowInputConnection()) return null;
+        final String lang = locale.getLanguage();
+        if (!"es".equals(lang) && !"en".equals(lang)) return null;
+        final CharSequence text = mConnection.getTextBeforeCursor(LOCALE_FIX_TEXT_WINDOW, 0);
         return text == null ? null : text.toString();
     }
 
     private void fixPreviousSpanishWord(final SettingsValues settingsValues) {
-        final String before = textForSpanishChange(settingsValues);
+        final String before = textForLocaleFix(settingsValues);
         if (before == null) return;
-        final String fixed = SpanishPreviousWordFix.fix(before);
+        final Locale locale = getDictionaryFacilitatorLocale();
+        final String lang = locale != null ? locale.getLanguage() : "";
+        final String fixed;
+        if ("es".equals(lang)) {
+            fixed = SpanishPreviousWordFix.fix(before);
+        } else if ("en".equals(lang)) {
+            fixed = EnglishPreviousWordFix.fix(before);
+        } else {
+            return;
+        }
         if (fixed == null) return;
         int from = 0;
         while (from < before.length() && from < fixed.length()
@@ -775,13 +829,70 @@ public final class InputLogic {
     }
 
     private void addOpeningSign(final SettingsValues settingsValues, final char close) {
-        final String before = textForSpanishChange(settingsValues);
+        // Opening ¿¡ only for Spanish; brackets for es and en.
+        final boolean spanishMark = close == '?' || close == '!';
+        final Locale locale = getDictionaryFacilitatorLocale();
+        final String lang = locale != null ? locale.getLanguage() : "";
+        if (spanishMark && !"es".equals(lang)) return;
+        if (!"es".equals(lang) && !"en".equals(lang)) return;
+        final String before = textForLocaleFix(settingsValues);
         if (before == null) return;
         final int index = SpanishOpeningSign.indexFor(before, close);
         // A full buffer may start in the middle of the sentence.
         if (index < 0 || (index == 0 && before.length() >= 400)) return;
         final String tail = before.substring(index);
         applySpanishChange(tail, SpanishOpeningSign.openingFor(close) + tail);
+    }
+
+    /**
+     * After typing an opening mark (¿ ¡ ( [ { < «), insert the matching close so the
+     * caret stays between the pair. Next backspace on the open deletes the close too
+     * (paired delete). Spanish-change undo is not used here because the cursor sits
+     * between the two characters, not after the whole changed span.
+     */
+    private void addClosingSign(final SettingsValues settingsValues, final char open) {
+        final InputAttributes field = settingsValues.mInputAttributes;
+        if (field.mIsPasswordField || field.mIsEmailField || field.mIsUriField
+                || field.mIsCodeField || mWordComposer.isComposingWord()
+                || mConnection.hasSelection()) {
+            return;
+        }
+        final boolean spanishOnly = open == '\u00bf' || open == '\u00a1';
+        if (spanishOnly) {
+            final Locale locale = getDictionaryFacilitatorLocale();
+            if (locale == null || !"es".equals(locale.getLanguage())) return;
+            if (!settingsValues.mAutoCorrectionEnabledPerUserSettings) return;
+        }
+        final CharSequence tb = mConnection.getTextBeforeCursor(32, 0);
+        if (tb == null) return;
+        final String before = tb.toString();
+        if (!SpanishOpeningSign.shouldInsertCloseAfterOpen(before, open)) return;
+        // Never wrap half a word: "(|hola" must not become "()hola".
+        final CharSequence after = mConnection.getTextAfterCursor(1, 0);
+        if (after != null && after.length() > 0 && !Character.isWhitespace(after.charAt(0))
+                && ")]}?!\u00bb.,;:".indexOf(after.charAt(0)) < 0) return;
+        final char close = SpanishOpeningSign.closingFor(open);
+        // Cursor is after the open. Insert close, then move caret back one.
+        mConnection.commitText(String.valueOf(close), 1);
+        final int end = mConnection.getExpectedSelectionEnd();
+        if (end > 0) {
+            mConnection.setSelection(end - 1, end - 1);
+            mAutoInsertedCloses.append(close);
+        }
+    }
+
+    // Closing marks inserted by addClosingSign that the user has not typed over yet.
+    private final StringBuilder mAutoInsertedCloses = new StringBuilder();
+
+    /** Typing a mark that was already auto-inserted right after the cursor must not double it. */
+    private void skipAutoInsertedClose(final int codePoint) {
+        if (codePoint <= 0) return;
+        final int index = mAutoInsertedCloses.lastIndexOf(String.valueOf((char) codePoint));
+        if (index < 0) return;
+        final CharSequence after = mConnection.getTextAfterCursor(1, 0);
+        if (after == null || after.length() == 0 || after.charAt(0) != (char) codePoint) return;
+        mConnection.deleteTextAfterCursor(1);
+        mAutoInsertedCloses.deleteCharAt(index);
     }
 
     private void applySpanishChange(final String original, final String changed) {
@@ -807,6 +918,9 @@ public final class InputLogic {
      * Updates keys whose hitboxes are boosted. This works by looking at the word being composed,
      * and checking for next letters that would still produce a valid word within the dictionary
      */
+    private long mLastBoostUpdateMs;
+    private static final long BOOST_UPDATE_MIN_INTERVAL_MS = 32L;
+
     private void updateBoostedCodePoints(
             final SettingsValues settingsValues,
             final boolean wasWordCodePoint
@@ -821,7 +935,16 @@ public final class InputLogic {
                 // accessibility must not be enabled
                 && !AccessibilityUtils.getInstance().isAccessibilityEnabled()
         ) {
-            boostedCodePoints = mSuggest.getValidNextCodePoints(mWordComposer);
+            final long now = SystemClock.uptimeMillis();
+            // Throttle dictionary walks while the user is typing very fast.
+            if (now - mLastBoostUpdateMs >= BOOST_UPDATE_MIN_INTERVAL_MS
+                    || mWordComposer.size() <= 1) {
+                mLastBoostUpdateMs = now;
+                boostedCodePoints = mSuggest.getValidNextCodePoints(mWordComposer);
+            } else {
+                // Keep previous boosts; skip expensive recompute this frame.
+                return;
+            }
         }
 
         mImeHelper.updateBoostedCodePoints(boostedCodePoints);
@@ -1693,8 +1816,38 @@ public final class InputLogic {
                     int lengthToDelete =
                             Character.isSupplementaryCodePoint(codePointBeforeCursor) ? 2 : 1;
 
-                    // Handle emoji sequences (flags, etc)
-                    CharSequence textBeforeCursor = mConnection.getTextBeforeCursor(deleteWholeWords ? 48 : 8, 0);
+                    // Delete matching close after cursor when backspacing an auto-paired open.
+                    if (!deleteWholeWords
+                            && SpanishOpeningSign.isAutoCloseableOpen(codePointBeforeCursor)
+                            && (inputTransaction.mSettingsValues.mAutoPairBrackets
+                                || inputTransaction.mSettingsValues.mAutoPairSpanishSigns)) {
+                        final CharSequence afterCursor = mConnection.getTextAfterCursor(2, 0);
+                        final CharSequence beforeForPair = mConnection.getTextBeforeCursor(4, 0);
+                        final int pairLen = SpanishOpeningSign.pairedDeleteLength(
+                                beforeForPair, afterCursor);
+                        if (pairLen > lengthToDelete) {
+                            // Delete open before cursor, then close after.
+                            mConnection.deleteTextBeforeCursor(lengthToDelete);
+                            mConnection.deleteTextAfterCursor(pairLen - lengthToDelete);
+                            StatsUtils.onBackspacePressed(pairLen);
+                            mDeleteCount++;
+                            // Skip the rest of single-char delete path.
+                            inputTransaction.setDidAffectContents();
+                            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+                            if (!mConnection.hasSlowInputConnection()) {
+                                // fall through to suggestion update below via normal path flags
+                            }
+                            // Unlearn skip; mirror minimal side effects then return early from branch
+                            // by zeroing further deletes: mark handled via lengthToDelete already done.
+                            // We already deleted; jump past mConnection.deleteTextBeforeCursor below.
+                            lengthToDelete = 0;
+                            textDeleted = "";
+                        }
+                    }
+
+                    // Handle emoji sequences (flags, etc) — skip if pair already deleted
+                    CharSequence textBeforeCursor = lengthToDelete == 0 ? null
+                            : mConnection.getTextBeforeCursor(deleteWholeWords ? 48 : 8, 0);
                     if (textBeforeCursor != null && textBeforeCursor.length() > 0) {
                         BreakIterator breakIterator;
 
@@ -1717,9 +1870,11 @@ public final class InputLogic {
                         }
                     }
 
-                    mConnection.deleteTextBeforeCursor(lengthToDelete);
+                    if (lengthToDelete > 0) {
+                        mConnection.deleteTextBeforeCursor(lengthToDelete);
+                    }
                     int totalDeletedLength = lengthToDelete;
-                    if (mDeleteCount > Constants.DELETE_ACCELERATE_AT) {
+                    if (lengthToDelete > 0 && mDeleteCount > Constants.DELETE_ACCELERATE_AT) {
                         // If this is an accelerated (i.e., double) deletion, then we need to
                         // consider unlearning here because we may have already reached
                         // the previous word, and will lose it after next deletion.

@@ -307,4 +307,8 @@
     This resource is corresponding to msgid="5433275485499039199"
   -->
   <string name="user_dict_fast_scroll_alphabet">\\u0020ABCDEFGHIJKLMNÑOPQRSTUVWXYZ</string>
+    <string name="auto_pair_brackets">Emparejar paréntesis</string>
+    <string name="auto_pair_brackets_summary">Inserta el otro ( ) [ ] { } « » al escribir un lado</string>
+    <string name="auto_pair_spanish_signs">Emparejar ¿ ¡</string>
+    <string name="auto_pair_spanish_signs_summary">Inserta el otro ¿ ? ¡ ! al escribir un lado</string>
 </resources>
