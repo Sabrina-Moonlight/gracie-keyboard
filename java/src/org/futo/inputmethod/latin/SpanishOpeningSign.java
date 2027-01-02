@@ -23,16 +23,66 @@ public final class SpanishOpeningSign {
             ",\\s+(" + questionStart() + ")",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    // "Ma\u00f1ana, puedo hacer eso?": a yes/no question that starts with a verb after the comma.
+    // "o" is not a lead word: "Vienes hoy, o vas el lunes?" is a single question.
+    private static final Pattern VERB_QUESTION_AFTER_COMMA = Pattern.compile(
+            ",\\s*(?=((y|pero|entonces) )?((de verdad|en serio) )?((ya|no|t\u00fa|yo) )?((me|te|nos|se|le|lo|la) )?"
+                    + "(puedo|puedes|puede|podemos|pueden|podr[i\u00ed]as?|podr[i\u00ed]amos"
+                    + "|quieres|quiere|quieren|queremos|tienes|tiene|tienen|tenemos"
+                    + "|sabes|sabe|vienes|viene|vienen|vas|va|vamos|van|est\u00e1s?|est\u00e1n"
+                    + "|estamos|estas (bien|libre|ah[i\u00ed]|seguro|segura)|es|son|eres|hay"
+                    + "|qu\\u00e9|nos vemos|(me|nos) \\p{L}+[ae]s|ya \\p{L}+[ai]ste|crees|debo|debemos|deber[i\u00ed]as?|has|ayudas|parece|gustar[i\u00ed]a)"
+                    + "(?!\\p{L}))",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // "... de verdad no puedes ver el error?": a second question may start here, with no comma
+    // to show where. Then no sign is better than a sign in the wrong place.
+    private static final Pattern UNMARKED_QUESTION = Pattern.compile(
+            "(?<!\\p{L})((no|ya|me|te|nos) ){0,2}(puedo|puedes|podemos|podr[i\\u00ed]as|quieres"
+                    + "|tienes|sabes|vienes|vas|crees|ayudas)(?!\\p{L})",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // Openings where the whole sentence is the question, however long the lead is.
+    private static final Pattern WHOLE_QUESTION = Pattern.compile(
+            "^(si|cuando|" + questionStart() + ")(?!\\p{L})",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // "Oye, compraste pan?": a call or greeting with its comma is never part of the question.
+    private static final Pattern CALL_WITH_COMMA = Pattern.compile(
+            "^((hola+|hey|oye|oiga|perd[o\u00f3]n|disculpa|amor|bueno|gracias),\\s*)+",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // Informal typing without commas: these calls are still left outside the question.
+    private static final Pattern CALL_WITHOUT_COMMA = Pattern.compile(
+            "^((hola+|holi+|hey|ey+|oye|oiga|ja(ja)+|j(aja)+)\\s+)+(?=\\p{L})",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // "ya llegu\u00e9 d\u00f3nde est\u00e1s?": an unmistakable question after a statement, no comma.
+    // Not after words that tie it to what comes before ("no s\u00e9 d\u00f3nde est\u00e1s").
+    private static final Pattern MIDDLE_QUESTION = Pattern.compile(
+            "(?<=\\s)(?<!(?<!\\p{L})(que|si|cuando|porque|s\u00e9|se|saber|sabes|dime|decir|ver"
+                    + "|t\u00fa|tu|yo|a|de|como|donde|y|pero|me|te|nos|no) )"
+                    + "((y|pero) )?("
+                    + "((de verdad|en serio) )?(no )?((me|nos) )?(puedes|ayudas)"
+                    + "|(a )?d[o\u00f3]nde (est[a\u00e1]s|vas|andas)"
+                    + "|(qu[e\u00e9]) (haces|tal|onda|pas[o\u00f3])"
+                    + "|c[o\u00f3]mo (est[a\u00e1]s|te fue|vas)"
+                    + "|a qu[e\u00e9] hora|cu[a\u00e1]ndo (vienes|vas|llegas)"
+                    + "|por qu[e\u00e9] no"
+                    + "|(en serio|de verdad)$"
+                    + ")(?!\\p{L})",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     // "Vienes, no?": only the tag is the question.
     private static final Pattern TAG_QUESTION = Pattern.compile(
-            ",\\s+((no|verdad|cierto|ok|vale|s\u00ed|si|eh|ya|y (t\u00fa|tu|vos|usted))\\s*)$",
+            ",\\s+((o no|no|verdad|cierto|ok|vale|s\u00ed|si|eh|ya|y (t\u00fa|tu|vos|usted))\\s*)$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     // "Hola como estas?": the question starts after the greeting, even without a comma.
     private static final Pattern QUESTION_AFTER_GREETING = Pattern.compile(
             "^((hola+|holi+|holis|hey|ey+|oye|oie|bueno|pues|amor|buenas( tardes| noches)?|"
-                    + "buenos d[\u00edi]as|gracias|(muy |todo )?bien|(ja){2,}|j(aja)+),?\\s+)+"
-                    + "(?=" + questionStart() + "|y (t\u00fa|tu|vos|usted)(?!\\p{L}))",
+                    + "buenos d[\u00edi]as|gracias|perd[o\\u00f3]n|(muy |todo )?bien|(ja){2,}|j(aja)+),?\\s+)+"
+                    + "(?=" + questionStart() + "|en serio|de verdad|(me|nos) \\p{L}+[ae]s(?!\\p{L})|y (t\u00fa|tu|vos|usted)(?!\\p{L}))",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     // Smileys are not brackets.
@@ -130,15 +180,35 @@ public final class SpanishOpeningSign {
         final java.util.regex.Matcher comma = QUESTION_AFTER_COMMA.matcher(sentence);
         int afterComma = -1;
         while (comma.find()) afterComma = comma.start(1);
+        if (close == '?') {
+            final java.util.regex.Matcher verb = VERB_QUESTION_AFTER_COMMA.matcher(sentence);
+            while (verb.find()) afterComma = Math.max(afterComma, verb.end());
+        }
         final java.util.regex.Matcher tag = TAG_QUESTION.matcher(sentence);
         if (tag.find()) afterComma = tag.start(1);
         if (afterComma < 0) {
             final java.util.regex.Matcher greeting = QUESTION_AFTER_GREETING.matcher(sentence);
             if (greeting.find()) afterComma = greeting.end();
         }
+        final java.util.regex.Matcher call = CALL_WITH_COMMA.matcher(sentence);
+        if (call.find()) afterComma = Math.max(afterComma, call.end());
+        final java.util.regex.Matcher bare = CALL_WITHOUT_COMMA.matcher(sentence);
+        if (bare.find()) afterComma = Math.max(afterComma, bare.end());
+        if (close == '?' && afterComma < 0 && !WHOLE_QUESTION.matcher(sentence).find()) {
+            final java.util.regex.Matcher middle = MIDDLE_QUESTION.matcher(sentence);
+            if (middle.find()) afterComma = middle.start();
+        }
         if (afterComma >= 0) {
             start += afterComma;
             sentence = sentence.substring(afterComma);
+        }
+        if (close == '?' && !WHOLE_QUESTION.matcher(sentence).find()) {
+            final java.util.regex.Matcher unmarked = UNMARKED_QUESTION.matcher(sentence);
+            // Up to two words before the verb ("ma\u00f1ana t\u00fa puedes") are a normal question.
+            if (unmarked.find()
+                    && sentence.substring(0, unmarked.start()).trim().split("\\s+").length > 2) {
+                return -1;
+            }
         }
         // Long texts, links and addresses are left alone.
         if (sentence.length() > MAX_SENTENCE || sentence.contains("://")
@@ -165,14 +235,7 @@ public final class SpanishOpeningSign {
             final char prev = beforeIncludingOpen.charAt(last - 1);
             if (prev == ':' || prev == ';') return false;
         }
-        // Already has matching close right after cursor would be handled by caller; here only before.
-        // Unbalanced opens in the same line → still insert one close for this open.
-        final String line = SMILEY.matcher(beforeIncludingOpen.substring(
-                beforeIncludingOpen.lastIndexOf('\n') + 1, last)).replaceAll("") + open;
-        final int opens = count(line, open);
-        final int closes = count(line, close);
-        // If we just typed the open, opens is at least closes+1; still insert.
-        if (opens <= closes) return false;
+        // A stray closing mark earlier in the line ("1) algo (") does not close this one.
         return true;
     }
 

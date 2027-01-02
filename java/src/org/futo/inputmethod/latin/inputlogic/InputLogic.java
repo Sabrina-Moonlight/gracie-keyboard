@@ -1521,7 +1521,7 @@ public final class InputLogic {
                 inputTransaction.setRequiresUpdateSuggestions();
             }
 
-            if (!shouldAvoidSendingCode) {
+            if (!shouldAvoidSendingCode && !isRedundantSpace(settingsValues)) {
                 sendKeyCodePoint(settingsValues, codePoint);
             }
         } else {
@@ -1859,6 +1859,15 @@ public final class InputLogic {
                                 beforeForPair, afterCursor);
                         if (pairLen > lengthToDelete) {
                             // Delete open before cursor, then close after.
+                            // Forget this pair, so a later mark is not typed over by mistake.
+                            final int pending = mAutoInsertedCloses.lastIndexOf(String.valueOf(
+                                    SpanishOpeningSign.closingFor((char) codePointBeforeCursor)));
+                            if (pending >= 0) mAutoInsertedCloses.deleteCharAt(pending);
+                            final CharSequence lead = mConnection.getTextBeforeCursor(25, 0);
+                            if (lead != null && lead.length() > 0) {
+                                mAutoPairKeys.remove(
+                                        SpanishOpeningSign.pairKey(lead, lead.length() - 1));
+                            }
                             mConnection.deleteTextBeforeCursor(lengthToDelete);
                             mConnection.deleteTextAfterCursor(pairLen - lengthToDelete);
                             StatsUtils.onBackspacePressed(pairLen);
@@ -2177,6 +2186,17 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      * @return true if we applied the double-space-to-period transformation, false otherwise.
      */
+    /** A second space typed by accident in normal text. */
+    private boolean isRedundantSpace(final SettingsValues settingsValues) {
+        final InputAttributes field = settingsValues.mInputAttributes;
+        if (field.mIsPasswordField || field.mIsEmailField || field.mIsUriField
+                || field.mIsCodeField || mConnection.hasSelection()) return false;
+        final CharSequence before = mConnection.getTextBeforeCursor(2, 0);
+        // Spaces at the start of a line (indents) are left alone.
+        return before != null && before.length() == 2 && before.charAt(1) == ' '
+                && !Character.isWhitespace(before.charAt(0));
+    }
+
     private boolean tryPerformDoubleSpacePeriod(final Event event,
             final InputTransaction inputTransaction) {
         // Check the setting, the typed character and the countdown. If any of the conditions is
