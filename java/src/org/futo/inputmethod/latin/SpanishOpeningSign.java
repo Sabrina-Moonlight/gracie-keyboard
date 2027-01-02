@@ -73,6 +73,21 @@ public final class SpanishOpeningSign {
                     + ")(?!\\p{L})",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    // With no split point found, \u00bf is added only if the text clearly opens a question.
+    private static final Pattern CLEAR_OPENING = Pattern.compile(
+            "^((y|pero|o|entonces|ma\u00f1ana|hoy|ahora|luego) )?((no|ya|t\u00fa|me|te|nos|se|le|lo|la"
+                    + "|de verdad|en serio) )*("
+                    + "(" + questionStart() + ")"
+                    + "|(si|cuando|puedo|puedes|puede|podemos|pueden|podr[i\u00ed]as?|quiero|quieres"
+                    + "|quiere|quieren|queremos|tienes|tiene|tienen|tenemos|sabes|sabe|vienes|viene"
+                    + "|vienen|voy|vas|va|vamos|van|est\u00e1s?|est\u00e1n|estamos|es|son|eres|hay|has|crees"
+                    + "|debo|debemos|deber[i\u00ed]as?|ayudas|parece|gusta|gust\u00f3|acuerdas|dime"
+                    + "|en serio|de verdad|verdad|a las?)(?!\\p{L})"
+                    + "|(?<=(me|nos) )\\p{L}+[ae]s(?!\\p{L})"
+                    + "|(?!triste|chiste)\\p{L}+[ai]ste(?!\\p{L})"
+                    + ")",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     // "Vienes, no?": only the tag is the question.
     private static final Pattern TAG_QUESTION = Pattern.compile(
             ",\\s+((o no|no|verdad|cierto|ok|vale|s\u00ed|si|eh|ya|y (t\u00fa|tu|vos|usted))\\s*)$",
@@ -198,6 +213,7 @@ public final class SpanishOpeningSign {
             final java.util.regex.Matcher middle = MIDDLE_QUESTION.matcher(sentence);
             if (middle.find()) afterComma = middle.start();
         }
+        if (close == '?' && afterComma < 0 && !CLEAR_OPENING.matcher(sentence).find()) return -1;
         if (afterComma >= 0) {
             start += afterComma;
             sentence = sentence.substring(afterComma);

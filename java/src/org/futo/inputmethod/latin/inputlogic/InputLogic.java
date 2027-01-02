@@ -238,7 +238,6 @@ public final class InputLogic {
     public void startInput(final String combiningSpec, final SettingsValues settingsValues) {
         mEnteredText = null;
         mAutoInsertedCloses.setLength(0);
-        mAutoPairKeys.clear();
         mWordBeingCorrectedByCursor = null;
         numCursorUpdatesSinceInputStarted = 0;
         mConnection.finishComposingText(); // On screen rotation in case we were composing, finish composition before resetting
@@ -708,17 +707,10 @@ public final class InputLogic {
             cancelDoubleSpacePeriodCountdown();
         }
 
-        // Backspace right after an automatic Spanish change only undoes that change.
-        // Backspace on the close of an automatic pair removes both marks at once.
-        final boolean deletedAutoPair = processedEvent.mKeyCode == Constants.CODE_DELETE
-                && !processedEvent.isKeyRepeat() && deleteAutoPair(settingsValues);
-        if (deletedAutoPair) {
-            mSpanishChangedText = null;
-            inputTransaction.setDidAffectContents();
-            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
-        }
-        final boolean undidSpanishChange = deletedAutoPair
-                || (processedEvent.mKeyCode == Constants.CODE_DELETE && undoSpanishChange());
+        // Backspace right after an automatic change only undoes that change, so an automatic
+        // opening mark goes away alone and the typed closing one stays.
+        final boolean undidSpanishChange =
+                processedEvent.mKeyCode == Constants.CODE_DELETE && undoSpanishChange();
         if (!processedEvent.isFunctionalKeyEvent()
                 || processedEvent.mKeyCode == Constants.CODE_DELETE) {
             mSpanishChangedText = null;
@@ -851,33 +843,6 @@ public final class InputLogic {
         if (index < 0 || (index == 0 && before.length() >= LOCALE_FIX_TEXT_WINDOW)) return;
         final String tail = before.substring(index);
         applySpanishChange(tail, SpanishOpeningSign.openingFor(close) + tail);
-        // Remember the pair; spaces may follow the closing mark.
-        final CharSequence changed = mConnection.getTextBeforeCursor(LOCALE_FIX_TEXT_WINDOW, 0);
-        if (changed == null) return;
-        int end = changed.length();
-        while (end > 0 && changed.charAt(end - 1) == ' ') end--;
-        final CharSequence closed = changed.subSequence(0, end);
-        final int open = SpanishOpeningSign.matchingOpenIndex(closed);
-        if (open >= 0) mAutoPairKeys.add(SpanishOpeningSign.pairKey(closed, open));
-    }
-
-    // Opening marks of the pairs completed automatically in this field.
-    private final java.util.HashSet<String> mAutoPairKeys = new java.util.HashSet<>();
-
-    /** Removes the closing mark before the cursor together with its opening one. */
-    private boolean deleteAutoPair(final SettingsValues settingsValues) {
-        if ((!settingsValues.mAutoPairBrackets && !settingsValues.mAutoPairSpanishSigns)
-                || mAutoPairKeys.isEmpty() || mWordComposer.isComposingWord()
-                || mConnection.hasSelection()) return false;
-        final CharSequence before = mConnection.getTextBeforeCursor(LOCALE_FIX_TEXT_WINDOW, 0);
-        final int open = SpanishOpeningSign.matchingOpenIndex(before);
-        if (open < 0 || !mAutoPairKeys.remove(SpanishOpeningSign.pairKey(before, open))) {
-            return false;
-        }
-        final String inner = before.subSequence(open + 1, before.length() - 1).toString();
-        mConnection.deleteTextBeforeCursor(before.length() - open);
-        if (!inner.isEmpty()) mConnection.commitText(inner, 1);
-        return true;
     }
 
     /**
@@ -910,7 +875,6 @@ public final class InputLogic {
         mConnection.send();
         mConnection.setSelection(cursor, cursor);
         mAutoInsertedCloses.append(close);
-        mAutoPairKeys.add(SpanishOpeningSign.pairKey(before, before.length() - 1));
     }
 
     // Closing marks inserted by addClosingSign that the user has not typed over yet.
@@ -1863,11 +1827,6 @@ public final class InputLogic {
                             final int pending = mAutoInsertedCloses.lastIndexOf(String.valueOf(
                                     SpanishOpeningSign.closingFor((char) codePointBeforeCursor)));
                             if (pending >= 0) mAutoInsertedCloses.deleteCharAt(pending);
-                            final CharSequence lead = mConnection.getTextBeforeCursor(25, 0);
-                            if (lead != null && lead.length() > 0) {
-                                mAutoPairKeys.remove(
-                                        SpanishOpeningSign.pairKey(lead, lead.length() - 1));
-                            }
                             mConnection.deleteTextBeforeCursor(lengthToDelete);
                             mConnection.deleteTextAfterCursor(pairLen - lengthToDelete);
                             StatsUtils.onBackspacePressed(pairLen);
