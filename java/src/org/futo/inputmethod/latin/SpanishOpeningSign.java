@@ -144,14 +144,50 @@ public final class SpanishOpeningSign {
             case '[': return ']';
             case '{': return '}';
             case '\u00ab': return '\u00bb';
+            // Quotes close themselves. They are not in openingFor: a typed quote adds nothing before.
+            case '"': return '"';
+            case '\'': return '\'';
             default: return 0;
         }
     }
 
     /** True if this code point is an opening mark we auto-complete with a closing pair. */
     public static boolean isAutoCloseableOpen(final int codePoint) {
-        // "<" is left alone: "<3" and "a < b" must stay as typed.
-        return codePoint != '<' && closingFor((char) codePoint) != 0;
+        return closingFor((char) codePoint) != 0;
+    }
+
+    public static boolean isQuote(final int codePoint) {
+        return codePoint == '"' || codePoint == '\'';
+    }
+
+    /**
+     * True if the character typed right after "<" shows it was not a pair: "<3", "a < b",
+     * "<=", "<-" and "<<" must stay as typed.
+     */
+    public static boolean cancelsAnglePair(final int codePoint) {
+        return codePoint == ' ' || codePoint == '\n' || codePoint == '=' || codePoint == '-' || codePoint == '<'
+                || Character.isDigit(codePoint);
+    }
+
+    /**
+     * A quote opens a pair only where a quotation can start, and when no other one is waiting
+     * to be closed in the line. So the apostrophe of "don't" and closing quotes stay single.
+     */
+    private static boolean quoteOpensPair(final String before, final char quote) {
+        final int last = before.length() - 1;
+        if (last == 0) return true;
+        final char prev = before.charAt(last - 1);
+        if (!Character.isWhitespace(prev) && "([{<=\u00ab\u00bf\u00a1\u2014".indexOf(prev) < 0
+                && !(isQuote(prev) && prev != quote)) return false;
+        int open = 0;
+        for (int i = before.lastIndexOf('\n') + 1; i < last; i++) {
+            if (before.charAt(i) != quote) continue;
+            // An apostrophe inside a word is not a quote.
+            if (quote == '\'' && i > 0 && Character.isLetterOrDigit(before.charAt(i - 1))
+                    && Character.isLetterOrDigit(before.charAt(i + 1))) continue;
+            open++;
+        }
+        return open % 2 == 0;
     }
 
     /** True if this code point is a closing mark we may insert an opening for. */
@@ -250,7 +286,10 @@ public final class SpanishOpeningSign {
         if (last >= 1) {
             final char prev = beforeIncludingOpen.charAt(last - 1);
             if (prev == ':' || prev == ';') return false;
+            // "<<" and "5<" are operators.
+            if (open == '<' && (prev == '<' || Character.isDigit(prev))) return false;
         }
+        if (isQuote(open)) return quoteOpensPair(beforeIncludingOpen, open);
         // A stray closing mark earlier in the line ("1) algo (") does not close this one.
         return true;
     }

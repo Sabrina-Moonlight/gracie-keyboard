@@ -727,7 +727,8 @@ public final class InputLogic {
             }
             currentEvent = currentEvent.mNextEvent;
         }
-        skipAutoInsertedClose(processedEvent.mCodePoint);
+        final boolean typedOverClose = skipAutoInsertedClose(processedEvent.mCodePoint);
+        removeUnwantedAngleClose(processedEvent.mCodePoint);
         if (" .,;:?!".indexOf(processedEvent.mCodePoint) >= 0) {
             fixPreviousSpanishWord(settingsValues);
         }
@@ -741,7 +742,9 @@ public final class InputLogic {
             }
         }
         // Auto-complete closing pair when typing opening Spanish/bracket marks.
-        if (SpanishOpeningSign.isAutoCloseableOpen(processedEvent.mCodePoint)) {
+        // A quote that was typed over the automatic one is closing: it opens nothing.
+        if (!typedOverClose
+                && SpanishOpeningSign.isAutoCloseableOpen(processedEvent.mCodePoint)) {
             final char open = (char) processedEvent.mCodePoint;
             final boolean allowed = (open == '\u00bf' || open == '\u00a1')
                     ? settingsValues.mAutoPairSpanishSigns
@@ -846,7 +849,7 @@ public final class InputLogic {
     }
 
     /**
-     * After typing an opening mark (¿ ¡ ( [ { < «), insert the matching close so the
+     * After typing an opening mark (¿ ¡ ( [ { < « " '), insert the matching close so the
      * caret stays between the pair. Next backspace on the open deletes the close too
      * (paired delete). Spanish-change undo is not used here because the cursor sits
      * between the two characters, not after the whole changed span.
@@ -865,7 +868,9 @@ public final class InputLogic {
         // Never wrap half a word: "(|hola" must not become "()hola".
         final CharSequence after = mConnection.getTextAfterCursor(1, 0);
         if (after != null && after.length() > 0 && !Character.isWhitespace(after.charAt(0))
-                && ")]}?!\u00bb.,;:".indexOf(after.charAt(0)) < 0) return;
+                && ")]}>?!\u00bb.,;:".indexOf(after.charAt(0)) < 0
+                // Nesting inside a pair that is still open: "(|)" or '"|"'.
+                && mAutoInsertedCloses.indexOf(String.valueOf(after.charAt(0))) < 0) return;
         final char close = SpanishOpeningSign.closingFor(open);
         // Cursor is after the open. Insert close, then move the cursor back between them.
         final int cursor = mConnection.getExpectedSelectionEnd();
@@ -881,12 +886,29 @@ public final class InputLogic {
     private final StringBuilder mAutoInsertedCloses = new StringBuilder();
 
     /** Typing a mark that was already auto-inserted right after the cursor must not double it. */
-    private void skipAutoInsertedClose(final int codePoint) {
-        if (codePoint <= 0) return;
+    private boolean skipAutoInsertedClose(final int codePoint) {
+        if (codePoint <= 0) return false;
         final int index = mAutoInsertedCloses.lastIndexOf(String.valueOf((char) codePoint));
-        if (index < 0) return;
+        if (index < 0) return false;
         final CharSequence after = mConnection.getTextAfterCursor(1, 0);
-        if (after == null || after.length() == 0 || after.charAt(0) != (char) codePoint) return;
+        if (after == null || after.length() == 0 || after.charAt(0) != (char) codePoint) {
+            return false;
+        }
+        mConnection.deleteTextAfterCursor(1);
+        mAutoInsertedCloses.deleteCharAt(index);
+        return true;
+    }
+
+    /** Takes back the automatic ">" when what follows "<" shows it was not a pair. */
+    private void removeUnwantedAngleClose(final int codePoint) {
+        if (codePoint <= 0 || !SpanishOpeningSign.cancelsAnglePair(codePoint)) return;
+        final int index = mAutoInsertedCloses.lastIndexOf(">");
+        if (index < 0) return;
+        final CharSequence before = mConnection.getTextBeforeCursor(2, 0);
+        if (before == null || before.length() < 2 || before.charAt(0) != '<'
+                || before.charAt(1) != (char) codePoint) return;
+        final CharSequence after = mConnection.getTextAfterCursor(1, 0);
+        if (after == null || after.length() == 0 || after.charAt(0) != '>') return;
         mConnection.deleteTextAfterCursor(1);
         mAutoInsertedCloses.deleteCharAt(index);
     }
@@ -1815,6 +1837,10 @@ public final class InputLogic {
                     // Delete matching close after cursor when backspacing an auto-paired open.
                     if (!deleteWholeWords
                             && SpanishOpeningSign.isAutoCloseableOpen(codePointBeforeCursor)
+                            // Between two quotes, only a pair the keyboard added goes together.
+                            && (!SpanishOpeningSign.isQuote(codePointBeforeCursor)
+                                || mAutoInsertedCloses.indexOf(
+                                        String.valueOf((char) codePointBeforeCursor)) >= 0)
                             && (inputTransaction.mSettingsValues.mAutoPairBrackets
                                 || inputTransaction.mSettingsValues.mAutoPairSpanishSigns)) {
                         final CharSequence afterCursor = mConnection.getTextAfterCursor(2, 0);
